@@ -483,7 +483,8 @@ function piesti() {
     const m = $("#pranesimu-mygtukas");
     if (!m) return;
     m.style.display = b === "negalima" ? "none" : "grid";
-    m.textContent = b === "ijungta" ? "🔔" : "🔕";
+    m.innerHTML = b === "ijungta" ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M3 3l18 18"/></svg>`;
+    m.classList.toggle("ijungta", b === "ijungta");
     m.title = b === "ijungta" ? "Pranešimai įjungti" : "Įjungti pranešimus į telefoną";
     m.dataset.busena = b;
   });

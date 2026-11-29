@@ -256,3 +256,17 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
 }
 .card.dim{opacity:.55}
 @media(max-width:620px){ .kas-prisijunges .pj-vardas{display:none} }
+
+/* ---------- budėjimas ---------- */
+.card.budejimas{
+  border-color:var(--bad);background:rgba(248,81,73,.09)
+}
+.card.budejimas::before{background:var(--bad)}
+.card.budejimas .ctitle{
+  color:var(--bad);letter-spacing:.08em;font-size:13px;font-weight:700
+}
+.budejimu-sarasas{display:grid;gap:7px;margin-top:4px}
+.budejimo-eilute{
+  background:var(--panel);border:1px solid rgba(248,81,73,.35);border-radius:9px;
+  padding:9px 12px;font-size:15px;font-weight:600
+}

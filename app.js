@@ -126,10 +126,10 @@ function seed() {
   return [
     { id:"u1", data:d1, laikas:"10:00", vieta:"Didžioji salė", renginys:"Profesinio rengimo centro renginys",
       uzduotis:"Pastatyti profesinio rengimo centro rėmą; tentas rūbinėje, nuleidžiamas prie pat rėmo apačios; patiesti raudoną kilimą",
-      atsakingi:["matukynas","brokas"], busena:"priskirta", pastaba:"", atlikta_data:null },
+      atsakingi:["matukynas","brokas"], busena:"priskirta", pastaba:"", budejimas:"", atlikta_data:null },
     { id:"u2", data:d1, laikas:"10:30", vieta:"Miesto erdvė", renginys:"Prakartėlė",
       uzduotis:"Prakartėlės statymas ir gyvulių vežimas",
-      atsakingi:["murauskas"], busena:"vykdoma", pastaba:"", atlikta_data:null },
+      atsakingi:["murauskas"], busena:"vykdoma", pastaba:"", budejimas:"", atlikta_data:null },
     { id:"u3", data:d1, laikas:null, vieta:"Miesto erdvė", renginys:"Prakartėlė",
       uzduotis:"Kupolo puošyba po prakartėlės pastatymo",
       atsakingi:[], busena:"nauja", pastaba:"Vykdoma iškart po prakartėlės pastatymo", atlikta_data:null },
@@ -139,7 +139,7 @@ function seed() {
       pastaba:"Kontaktinis asmuo sandėlininkas Žilvinas, tel. +370 615 12787. Pietų pertrauka 12–13 val.", atlikta_data:null },
     { id:"u5", data:d4, laikas:null, vieta:"Vidara", renginys:"",
       uzduotis:"25 renginių tvorelių parsivežimas",
-      atsakingi:["bakula"], busena:"priskirta", pastaba:"", atlikta_data:null },
+      atsakingi:["bakula"], busena:"priskirta", pastaba:"", budejimas:"", atlikta_data:null },
     { id:"u6", data:d4, laikas:null, vieta:"Didžioji salė", renginys:"",
       uzduotis:"Priimti grąžinamą rėmą ir raudoną kilimą iš „Spindulio“",
       atsakingi:[], busena:"nauja", pastaba:"Paskolinta; grąžinimas gruodžio 4 d.", atlikta_data:null },
@@ -148,10 +148,10 @@ function seed() {
       atsakingi:[], busena:"nauja", pastaba:"Laiką derinti su Liudvinavo skyriumi", atlikta_data:null },
     { id:"u8", data:"2026-12-02", laikas:null, vieta:"Mažoji salė", renginys:"",
       uzduotis:"Rozetės mažojoje salėje",
-      atsakingi:["kacinauskas"], busena:"priskirta", pastaba:"", atlikta_data:null },
+      atsakingi:["kacinauskas"], busena:"priskirta", pastaba:"", budejimas:"", atlikta_data:null },
     { id:"u9", data:"2026-12-03", laikas:null, vieta:"Garažas → Sidabros kabinetas", renginys:"",
       uzduotis:"Lentynų pernešimas iš garažo",
-      atsakingi:[], busena:"nauja", pastaba:"", atlikta_data:null },
+      atsakingi:[], busena:"nauja", pastaba:"", budejimas:"", atlikta_data:null },
     { id:"u10", data:"2026-12-03", laikas:null, vieta:"Didžioji scena", renginys:"",
       uzduotis:"Scenoje perkabinti kulisus",
       atsakingi:["kulikauskas"], busena:"nauja", pastaba:"Prieš pradedant suderinti su koordinatoriumi", atlikta_data:null }
@@ -329,6 +329,29 @@ function kortele(u, kaip) {
   </article>`;
 }
 
+/* tos dienos budėjimai — raudona kortelė po visų darbų */
+function budejimuKortele(diena) {
+  const b = Duomenys.uzduotys
+    .filter(u => u.data === diena && u.budejimas && u.budejimas.trim())
+    .map(u => u.budejimas.trim());
+  const unikalūs = [...new Set(b)];
+  if (!unikalūs.length) return "";
+  return `
+    <section class="group">
+      <article class="card budejimas">
+        <div class="chead">
+          <div style="flex:1">
+            <div class="ctitle">BUDĖJIMAS</div>
+            <p class="place">Tą dieną vyksta renginys, reikalingas budėjimas</p>
+          </div>
+        </div>
+        <div class="budejimu-sarasas">
+          ${unikalūs.map(x => `<div class="budejimo-eilute">${esc(x)}</div>`).join("")}
+        </div>
+      </article>
+    </section>`;
+}
+
 function grupe(pav, sarasas, kaip, alert) {
   if (!sarasas.length) return "";
   return `<section class="group">
@@ -418,6 +441,7 @@ function koordinatoriausVaizdas() {
       </div>` : ""}
     ${grupe("Nepriskirta", bePriskyrimo, "koordinatorius", true)}
     ${grupe("Priskirti darbai", priskirti, "koordinatorius")}
+    ${budejimuKortele(S.diena)}
     ${!matomi.length ? `<div class="empty"><div class="big">✓</div>Šią dieną darbų nėra</div>` : ""}
   `;
 }
@@ -444,6 +468,7 @@ function darbuotojoVaizdas() {
       </div>
       ${grupe("Pavėluoti", pavėlavę, "darbuotojas", true)}` : ""}
     ${grupe(S.diena === TODAY ? "Šiandien" : "Tą dieną", dienos, "darbuotojas")}
+    ${budejimuKortele(S.diena)}
     ${!dienos.length ? `<div class="empty"><div class="big">✓</div>Šią dieną tau priskirtų darbų nėra</div>` : ""}
   `;
 }
@@ -676,7 +701,7 @@ function atidarytiForma() {
   $("#n-vieta").value = "";
   $("#n-renginys").value = "";
   $("#n-laikas").value = "";
-  $("#n-pastaba").value = "";
+  $("#n-budejimas").value = "";
   $("#n-ispejimas").innerHTML = "";
   $("#n-atsakingas").innerHTML = zmoniuVarneles([], "n");
   setTimeout(() => $("#n-uzduotis").focus(), 50);
@@ -696,7 +721,8 @@ document.addEventListener("submit", async e => {
     vieta: $("#n-vieta").value.trim(),
     renginys: $("#n-renginys").value.trim(),
     uzduotis: $("#n-uzduotis").value.trim(),
-    pastaba: $("#n-pastaba").value.trim(),
+    pastaba: "",
+    budejimas: $("#n-budejimas").value.trim(),
     atsakingi: [...document.querySelectorAll('#n-atsakingas input:checked')].map(i => i.value),
     busena: document.querySelector('#n-atsakingas input:checked') ? "priskirta" : "nauja",
     atlikta_data: null

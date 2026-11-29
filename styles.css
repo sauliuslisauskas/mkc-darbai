@@ -82,7 +82,7 @@ select.inp,input.inp,textarea.inp{
   padding:8px 11px;outline:none;width:100%
 }
 select.inp:focus,input.inp:focus,textarea.inp:focus{border-color:var(--accent)}
-.slim{width:auto;min-width:150px}
+select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
 .btn{
   background:var(--accent);color:#fff;border-radius:9px;padding:9px 15px;font-weight:600;font-size:14px;
   display:inline-flex;align-items:center;gap:7px

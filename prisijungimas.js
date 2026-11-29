@@ -133,7 +133,15 @@ const Naudotojai = {
     const { data, error } = await Duomenys.sb.functions.invoke("naudotojai", {
       body: { veiksmas, ...duom }
     });
-    return error ? { klaida: error.message } : data;
+    if (!error) return data;
+    // serverio paaiškinimas naudingesnis už bendrą „non-2xx“
+    try {
+      if (error.context && typeof error.context.json === "function") {
+        const k = await error.context.json();
+        if (k && k.klaida) return { klaida: k.klaida };
+      }
+    } catch (e) {}
+    return { klaida: error.message };
   },
 
   async sukurti({ pilnasVardas, darbuotojas, role, slaptazodis }) {

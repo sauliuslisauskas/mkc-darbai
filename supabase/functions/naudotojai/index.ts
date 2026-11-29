@@ -17,8 +17,13 @@ const DOMENAS = "marijampoleskc.lt";
 const atsakymas = (kunas: unknown, statusas = 200) =>
   new Response(JSON.stringify(kunas), {
     status: statusas,
-    headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*",
-               "Access-Control-Allow-Headers": "authorization, content-type" }
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers":
+        "authorization, x-client-info, apikey, content-type, x-supabase-api-version"
+    }
   });
 
 Deno.serve(async (req) => {

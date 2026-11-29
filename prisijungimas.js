@@ -63,7 +63,14 @@ const Seansas = {
     const { data, error } = await Duomenys.sb.auth.signInWithPassword({
       email: ikEl(vardas), password: slaptazodis
     });
-    if (error) return "Neteisingas prisijungimo vardas arba slaptažodis";
+    if (error) {
+      const k = (error.message || "").toLowerCase();
+      if (k.includes("not confirmed"))
+        return "Paskyra dar nepatvirtinta — kreipkis į administratorių";
+      if (k.includes("invalid login"))
+        return "Neteisingas prisijungimo vardas arba slaptažodis";
+      return "Nepavyko prisijungti: " + error.message;
+    }
     const p = await this.profilis(data.user.id);
     return p ? null : "Paskyra neaktyvi — kreipkis į administratorių";
   },

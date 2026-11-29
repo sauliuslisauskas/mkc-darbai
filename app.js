@@ -809,9 +809,12 @@ const Pranesimai = {
   async siusti(uzduotis_id, priezastis, kam) {
     if (!LIVE || !Seansas.adminas()) return;
     try {
-      await Duomenys.sb.functions.invoke("pranesimai", {
+      const { error } = await Duomenys.sb.functions.invoke("pranesimai", {
         body: { uzduotis_id, priezastis, kam: kam || null }
       });
+      if (error && error.context && error.context.status === 401) {
+        toast("Sesija pasibaigė — prisijunk iš naujo, kad veiktų pranešimai");
+      }
     } catch (e) {}
   },
 

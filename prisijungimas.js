@@ -35,7 +35,10 @@ const Seansas = {
     }
     const { data } = await Duomenys.sb.auth.getSession();
     if (!data.session) return null;
-    return await this.profilis(data.session.user.id);
+    // vietinis raktas gali būti nebegaliojantis serveryje — patikrinama iš karto
+    const { data: u, error } = await Duomenys.sb.auth.getUser();
+    if (error || !u || !u.user) { await this.atsijungti(); return null; }
+    return await this.profilis(u.user.id);
   },
 
   async profilis(uid) {
@@ -78,7 +81,8 @@ const Seansas = {
   async atsijungti() {
     this.as = null;
     try { localStorage.removeItem("mkc-seansas"); } catch (e) {}
-    if (LIVE && Duomenys.sb) await Duomenys.sb.auth.signOut();
+    // tik šis įrenginys — kitaip atsijungus telefone nutrūktų ir visų kitų seansai
+    if (LIVE && Duomenys.sb) await Duomenys.sb.auth.signOut({ scope: "local" });
   },
 
   adminas() { return this.as && this.as.role === "administratorius"; }

@@ -14,5 +14,7 @@
 window.MKC_CONFIG = {
   url: "https://fblaecrehgajrspadljm.supabase.co",
   anonKey: "sb_publishable_OPeQ1TddL2k9pdUPNwFSuQ_OX8eYthe",
-  istaiga: "Marijampolės kultūros centras"
+  istaiga: "Marijampolės kultūros centras",
+  // viešasis pranešimų (Web Push) raktas — jį matyti galima, privatusis saugomas serveryje
+  vapidPublic: "BKsEmywDzJZ9rOxs1qBvZwOVmK7RF0V9FpaRsU8OH3GECrFkirfRUE7g4YGx1vGJo4-DeGnldywoyEaQ6q8Zook"
 };

@@ -1,7 +1,7 @@
 /* MKC darbai — service worker.
    Programėlės kiautas laikomas atmintyje, kad atsidarytų iškart ir be ryšio;
    duomenys VISADA imami iš tinklo, kad nematytum pasenusio sąrašo. */
-const CACHE = "mkc-darbai-v1";
+const CACHE = "mkc-darbai-v2";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./config.js",
                "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
@@ -26,4 +26,27 @@ self.addEventListener("fetch", e => {
       return r;
     }).catch(() => caches.match(e.request).then(r => r || caches.match("./index.html")))
   );
+});
+
+/* ---------- pranešimai į telefoną ---------- */
+self.addEventListener("push", e => {
+  let d = { title: "MKC darbai", body: "Naujas pranešimas" };
+  try { if (e.data) d = { ...d, ...e.data.json() }; } catch (err) {}
+  e.waitUntil(self.registration.showNotification(d.title, {
+    body: d.body,
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: d.tag || "mkc-darbai",
+    renotify: true,
+    data: { url: d.url || "./index.html" }
+  }));
+});
+
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "./index.html";
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(l => {
+    for (const c of l) if ("focus" in c) return c.focus();
+    return clients.openWindow(url);
+  }));
 });

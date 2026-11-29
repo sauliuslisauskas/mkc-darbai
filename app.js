@@ -453,6 +453,14 @@ function piesti() {
   $("#turinys").innerHTML = admin ? koordinatoriausVaizdas() : darbuotojoVaizdas();
   $("#fab").style.display = admin ? "grid" : "none";
   $("#naudotojai-mygtukas").style.display = admin ? "grid" : "none";
+  Pranesimai.busena().then(b => {
+    const m = $("#pranesimu-mygtukas");
+    if (!m) return;
+    m.style.display = b === "negalima" ? "none" : "grid";
+    m.textContent = b === "ijungta" ? "🔔" : "🔕";
+    m.title = b === "ijungta" ? "Pranešimai įjungti" : "Įjungti pranešimus į telefoną";
+    m.dataset.busena = b;
+  });
   tvarkytiJuosta(false);
 }
 
@@ -581,11 +589,14 @@ document.addEventListener("change", async e => {
   if (v && v.tagName === "SELECT") {
     const id = v.dataset.id;
     const u = Duomenys.uzduotys.find(x => x.id === id);
-    if (v.dataset.veiksmas === "busena")
+    if (v.dataset.veiksmas === "busena") {
       await Duomenys.irasyti(id, {
         busena: v.value,
         atlikta_data: v.value === "atlikta" ? TODAY : null
       }, `${u.uzduotis} — ${BUSENOS[v.value].toLowerCase()}`);
+      if (v.value === "nukelta" && atsak(u).length && Pranesimai.skubu(u.data))
+        Pranesimai.siusti(id, "atsaukta");
+    }
     piesti();
   }
 });
@@ -612,10 +623,12 @@ function atidarytiPriskyrima(id) {
 async function issaugotiPriskyrima() {
   const u = Duomenys.uzduotys.find(x => x.id === priskiriama);
   const kas = [...document.querySelectorAll('#pr-sarasas input:checked')].map(i => i.value);
+  const nauji = kas.filter(x => !atsak(u).includes(x));
   await Duomenys.irasyti(priskiriama, {
     atsakingi: kas,
     busena: kas.length && u.busena === "nauja" ? "priskirta" : (!kas.length && u.busena === "priskirta" ? "nauja" : u.busena)
   }, `${u.uzduotis} — ${kas.length ? "priskirta: " + kas.map(pavarde).join(", ") : "atsakingi pašalinti"}`);
+  if (nauji.length && Pranesimai.skubu(u.data)) Pranesimai.siusti(priskiriama, "priskirta", nauji);
   $("#ovl-pr").classList.remove("on");
   piesti();
 }
@@ -637,6 +650,8 @@ async function issaugotiPerkelima() {
   if (!nd) { $("#pk-ispejimas").innerHTML = "Data privaloma"; return; }
   await Duomenys.irasyti(perkeliama, { data: nd, laikas: nl },
     `${u.uzduotis} — perkelta į ${ilgaData(nd)}${nl ? ", " + nl : ""}`);
+  if (atsak(u).length && (Pranesimai.skubu(nd) || Pranesimai.skubu(u.data)))
+    Pranesimai.siusti(perkeliama, "laikas");
   $("#ovl-pk").classList.remove("on");
   piesti();
 }
@@ -685,6 +700,8 @@ document.addEventListener("submit", async e => {
   };
   if (!t.uzduotis) return;
   await Duomenys.prideti(t);
+  if (t.atsakingi.length && Pranesimai.skubu(t.data))
+    Pranesimai.siusti(t.id, "naujas");
   $("#ovl").classList.remove("on");
   piesti();
 });
@@ -701,6 +718,77 @@ document.addEventListener("click", async e => {
   }
   if (e.target.id === "install-x") $("#install").classList.remove("on");
 });
+
+/* ---------- pranešimai į telefoną ---------- */
+const Pranesimai = {
+  raktas() {
+    const b = (CFG.vapidPublic || "").replace(/-/g, "+").replace(/_/g, "/");
+    const pad = "=".repeat((4 - b.length % 4) % 4);
+    const raw = atob(b + pad);
+    return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+  },
+
+  galima() {
+    return LIVE && "serviceWorker" in navigator && "PushManager" in window && CFG.vapidPublic;
+  },
+
+  async busena() {
+    if (!this.galima()) return "negalima";
+    if (Notification.permission === "denied") return "uzdrausta";
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const s = await reg.pushManager.getSubscription();
+      return s ? "ijungta" : "isjungta";
+    } catch (e) { return "isjungta"; }
+  },
+
+  async ijungti() {
+    if (!this.galima()) { toast("Šis įrenginys pranešimų nepalaiko"); return; }
+    const leidimas = await Notification.requestPermission();
+    if (leidimas !== "granted") { toast("Pranešimai neleisti — leidimą galima duoti telefono nustatymuose"); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: this.raktas()
+    });
+    const j = sub.toJSON();
+    const { data: { user } } = await Duomenys.sb.auth.getUser();
+    const { error } = await Duomenys.sb.from("pranesimu_prenumeratos").upsert({
+      darbuotojas: Seansas.as.darbuotojas,
+      naudotojas: user.id,
+      endpoint: j.endpoint,
+      p256dh: j.keys.p256dh,
+      auth: j.keys.auth
+    }, { onConflict: "endpoint" });
+    toast(error ? "Nepavyko įjungti: " + error.message : "Pranešimai įjungti");
+    piesti();
+  },
+
+  async isjungti() {
+    const reg = await navigator.serviceWorker.ready;
+    const s = await reg.pushManager.getSubscription();
+    if (s) {
+      await Duomenys.sb.from("pranesimu_prenumeratos").delete().eq("endpoint", s.endpoint);
+      await s.unsubscribe();
+    }
+    toast("Pranešimai išjungti");
+    piesti();
+  },
+
+  /* siunčiama tik tada, kai tai tikrai svarbu */
+  async siusti(uzduotis_id, priezastis, kam) {
+    if (!LIVE || !Seansas.adminas()) return;
+    try {
+      await Duomenys.sb.functions.invoke("pranesimai", {
+        body: { uzduotis_id, priezastis, kam: kam || null }
+      });
+    } catch (e) {}
+  },
+
+  skubu(data) {
+    return data === TODAY || data === pridetiDienas(TODAY, 1);
+  }
+};
 
 /* ---------- prisijungimo ekranas ---------- */
 function rodytiPrisijungima(klaida) {
@@ -738,6 +826,11 @@ document.addEventListener("click", async e => {
   if (e.target.id === "pj-mygtukas") { await bandytiPrisijungti(); return; }
   if (e.target.id === "atsijungti") { await Seansas.atsijungti(); location.reload(); return; }
   if (e.target.id === "naudotojai-mygtukas") { S.vaizdas = "naudotojai"; piesti(); return; }
+  if (e.target.id === "pranesimu-mygtukas") {
+    if (e.target.dataset.busena === "ijungta") await Pranesimai.isjungti();
+    else await Pranesimai.ijungti();
+    return;
+  }
 
   const vz = e.target.closest("[data-vaizdas]");
   if (vz) { S.vaizdas = vz.dataset.vaizdas; piesti(); return; }

@@ -1,5 +1,9 @@
 # MKC darbai
 
+**Veikianti programėlė:** https://sauliuslisauskas.github.io/mkc-darbai/
+**Duomenų bazė:** Supabase projektas `mkc-darbai` (Europa), prijungtas `config.js` faile.
+**Paskyrų funkcija:** `naudotojai` (Edge Function) — įdiegta.
+
 Ūkio ir renginių darbų programėlė Marijampolės kultūros centrui.
 Veikia naršyklėje, įsidiegia į telefoną kaip programėlė (PWA), duomenys
 atsinaujina realiu laiku visuose įrenginiuose.

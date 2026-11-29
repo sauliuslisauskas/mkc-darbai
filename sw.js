@@ -1,7 +1,7 @@
 /* MKC darbai — service worker.
    Programėlės kiautas laikomas atmintyje, kad atsidarytų iškart ir be ryšio;
    duomenys VISADA imami iš tinklo, kad nematytum pasenusio sąrašo. */
-const CACHE = "mkc-darbai-v2";
+const CACHE = "mkc-darbai-v3";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./config.js",
                "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
@@ -20,7 +20,7 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   if (url.origin !== self.location.origin) return;            // Supabase — visada tinklas
   e.respondWith(
-    fetch(e.request).then(r => {
+    fetch(e.request, { cache: "no-store" }).then(r => {
       const copy = r.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return r;

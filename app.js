@@ -294,7 +294,7 @@ function kortele(u, kaip) {
         ${Object.entries(BUSENOS).map(([k, v]) =>
           `<option value="${k}"${k === u.busena ? " selected" : ""}>${v}</option>`).join("")}
       </select>
-      <button class="act" data-veiksmas="perkelti" data-id="${u.id}" title="Perkelti į kitą dieną">Perkelti</button>
+      <button class="act" data-veiksmas="redaguoti" data-id="${u.id}" title="Redaguoti darbą">Redaguoti</button>
       <button class="act del" data-veiksmas="trinti" data-id="${u.id}" title="Ištrinti">Ištrinti</button>`;
   }
 
@@ -565,6 +565,7 @@ document.addEventListener("click", async e => {
     const id = v.dataset.id;
     if (v.dataset.veiksmas === "priskirti") { atidarytiPriskyrima(id); return; }
     const u = Duomenys.uzduotys.find(x => x.id === id);
+    if (v.dataset.veiksmas === "redaguoti") { atidarytiForma(id); return; }
     if (v.dataset.veiksmas === "perkelti") { atidarytiPerkelima(id); return; }
     if (v.dataset.veiksmas === "trinti")   { atidarytiTrynima(id); return; }
     if (v.dataset.veiksmas === "pradeti")
@@ -583,7 +584,7 @@ document.addEventListener("click", async e => {
 
   if (_id === "f-atlikti") { S.rodytiAtliktus = !S.rodytiAtliktus; piesti(); return; }
   if (_id === "tema") { temaKeisti(); return; }
-  if (_id === "fab") { atidarytiForma(); return; }
+  if (_id === "fab") { atidarytiForma(null); return; }
   if (_id === "atsaukti" || _id === "ovl") { $("#ovl").classList.remove("on"); return; }
   if (_id === "pr-atsaukti" || _id === "ovl-pr") { $("#ovl-pr").classList.remove("on"); return; }
   if (_id === "pr-irasyti") { await issaugotiPriskyrima(); return; }
@@ -697,17 +698,23 @@ function atidarytiTrynima(id) {
   $("#ovl-tr").classList.add("on");
 }
 
-/* ---------- naujo darbo forma ---------- */
-function atidarytiForma() {
-  $("#ovl").classList.add("on");
-  $("#n-data").value = S.diena;
-  $("#n-uzduotis").value = "";
-  $("#n-vieta").value = "";
-  $("#n-renginys").value = "";
-  $("#n-laikas").value = "";
-  $("#n-budejimas").value = "";
+/* ---------- darbo forma: naujas arba redagavimas ---------- */
+let redaguojamas = null;
+
+function atidarytiForma(id) {
+  const u = id ? Duomenys.uzduotys.find(x => x.id === id) : null;
+  redaguojamas = u ? u.id : null;
+  $("#formos-antraste").textContent = u ? "Redaguoti darbą" : "Naujas darbas";
+  $("#n-irasyti").textContent = u ? "Išsaugoti" : "Įrašyti";
+  $("#n-data").value = u ? (u.data || "") : S.diena;
+  $("#n-uzduotis").value = u ? u.uzduotis : "";
+  $("#n-vieta").value = u ? (u.vieta || "") : "";
+  $("#n-renginys").value = u ? (u.renginys || "") : "";
+  $("#n-laikas").value = u && u.laikas ? String(u.laikas).slice(0, 5) : "";
+  $("#n-budejimas").value = u ? (u.budejimas || "") : "";
   $("#n-ispejimas").innerHTML = "";
-  $("#n-atsakingas").innerHTML = zmoniuVarneles([], "n");
+  $("#n-atsakingas").innerHTML = zmoniuVarneles(u ? atsak(u) : [], "n");
+  $("#ovl").classList.add("on");
   setTimeout(() => $("#n-uzduotis").focus(), 50);
 }
 
@@ -719,7 +726,7 @@ document.addEventListener("submit", async e => {
     return;
   }
   const t = {
-    id: "u" + Date.now(),
+    id: redaguojamas || ("u" + Date.now()),
     data: $("#n-data").value,
     laikas: $("#n-laikas").value || null,
     vieta: $("#n-vieta").value.trim(),
@@ -731,10 +738,34 @@ document.addEventListener("submit", async e => {
     busena: document.querySelector('#n-atsakingas input:checked') ? "priskirta" : "nauja",
     atlikta_data: null
   };
-  if (!t.uzduotis) return;
-  await Duomenys.prideti(t);
-  if (t.atsakingi.length && Pranesimai.skubu(t.data))
-    Pranesimai.siusti(t.id, "naujas");
+  if (!t.uzduotis) {
+    $("#n-ispejimas").innerHTML = "Įrašyk, ką reikia padaryti";
+    return;
+  }
+
+  if (redaguojamas) {
+    const senas = Duomenys.uzduotys.find(x => x.id === redaguojamas);
+    const nauji = t.atsakingi.filter(x => !atsak(senas).includes(x));
+    const laikasPakito = (senas.data !== t.data) ||
+      (String(senas.laikas || "").slice(0, 5) !== (t.laikas || ""));
+    await Duomenys.irasyti(redaguojamas, {
+      data: t.data, laikas: t.laikas, vieta: t.vieta, renginys: t.renginys,
+      uzduotis: t.uzduotis, budejimas: t.budejimas, atsakingi: t.atsakingi,
+      busena: t.atsakingi.length && senas.busena === "nauja" ? "priskirta"
+            : (!t.atsakingi.length && senas.busena === "priskirta" ? "nauja" : senas.busena)
+    }, `${t.uzduotis} — pakeista`);
+    if (nauji.length && Pranesimai.skubu(t.data))
+      Pranesimai.siusti(redaguojamas, "priskirta", nauji);
+    else if (laikasPakito && t.atsakingi.length &&
+             (Pranesimai.skubu(t.data) || Pranesimai.skubu(senas.data)))
+      Pranesimai.siusti(redaguojamas, "laikas");
+  } else {
+    await Duomenys.prideti(t);
+    if (t.atsakingi.length && Pranesimai.skubu(t.data))
+      Pranesimai.siusti(t.id, "naujas");
+  }
+
+  redaguojamas = null;
   $("#ovl").classList.remove("on");
   piesti();
 });

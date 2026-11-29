@@ -14,6 +14,14 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const DOMENAS = "marijampoleskc.lt";
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
+  "Access-Control-Max-Age": "86400"
+};
+
 const atsakymas = (kunas: unknown, statusas = 200) =>
   new Response(JSON.stringify(kunas), {
     status: statusas,
@@ -27,7 +35,8 @@ const atsakymas = (kunas: unknown, statusas = 200) =>
   });
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return atsakymas({}, 204);
+  // 204 negali turėti turinio — grąžinamas tuščias atsakymas su CORS antraštėmis
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   // 1. Kas kreipiasi?
   const authHeader = req.headers.get("Authorization") ?? "";

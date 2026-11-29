@@ -103,11 +103,16 @@ create trigger uzduotys_pakeitimai before update on uzduotys
   for each row execute function zymeti_pakeitima();
 
 -- 4. Atnaujinimai realiu laiku ----------------------------------------
-alter publication supabase_realtime add table uzduotys;
+do $$
+begin
+  alter publication supabase_realtime add table uzduotys;
+exception when duplicate_object then null;
+end $$;
 
 -- 5. Teisės -----------------------------------------------------------
 alter table uzduotys enable row level security;
 alter table darbuotojai enable row level security;
+alter table profiliai enable row level security;
 
 -- A VARIANTAS (pradžiai, kol nėra prisijungimų):
 -- kiekvienas, kas žino adresą, gali skaityti ir keisti.
@@ -117,6 +122,8 @@ create policy "visiems rasyti"    on uzduotys    for insert with check (true);
 create policy "visiems keisti"    on uzduotys    for update using (true);
 create policy "visiems trinti"    on uzduotys    for delete using (true);
 create policy "darbuotojai matyti" on darbuotojai for select using (true);
+create policy "savo profilis" on profiliai for select
+  using (id = auth.uid() or mano_role() = 'administratorius');
 
 -- B VARIANTAS (įjungus prisijungimus — rekomenduojama).
 -- Administratorius gali viską; darbuotojas mato darbus, bet keisti gali tik

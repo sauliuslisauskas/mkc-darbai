@@ -12,7 +12,7 @@
    SERVICE_ROLE rakto čia dėti NEGALIMA niekada.
 ------------------------------------------------------------------- */
 window.MKC_CONFIG = {
-  url: "",
-  anonKey: "",
+  url: "https://fblaecrehgajrspadljm.supabase.co",
+  anonKey: "sb_publishable_OPeQ1TddL2k9pdUPNwFSuQ_OX8eYthe",
   istaiga: "Marijampolės kultūros centras"
 };

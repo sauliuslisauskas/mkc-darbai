@@ -1,0 +1,255 @@
+:root{
+  --bg:#0f1419; --panel:#161d25; --panel2:#1d252e; --line:#263039;
+  --txt:#e6edf3; --muted:#8b9aa7; --accent:#4a9eff; --accent-dim:#1e3a5f;
+  --ok:#3fb950; --warn:#d29922; --bad:#f85149; --shadow:0 1px 3px rgba(0,0,0,.4);
+}
+[data-theme="light"]{
+  --bg:#f3f5f7; --panel:#ffffff; --panel2:#f6f8fa; --line:#dde3ea;
+  --txt:#1f2328; --muted:#5b6672; --accent:#1f6feb; --accent-dim:#ddeaff;
+  --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --shadow:0 1px 3px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--txt);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+
+/* ---------- viršus ---------- */
+.top{
+  position:sticky;top:0;z-index:40;background:var(--panel);
+  border-bottom:1px solid var(--line);padding:10px 16px;
+  display:flex;align-items:center;gap:12px;
+  padding-top:calc(10px + env(safe-area-inset-top));
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;letter-spacing:-.01em}
+.brand .mark{width:28px;height:28px;flex:none;display:block}
+.brand.didelis{flex-direction:column;align-items:center;gap:12px;font-size:23px;text-align:center}
+.brand.didelis .mark{width:64px;height:64px}
+.brand.didelis small{font-size:12.5px;margin-top:3px}
+.brand small{display:block;font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0}
+.top .sp{flex:1}
+.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.15)}
+.dot.off{background:var(--muted);box-shadow:none}
+.dot.demo{background:var(--warn);box-shadow:0 0 0 3px rgba(210,153,34,.15)}
+.iconbtn{
+  width:34px;height:34px;border-radius:8px;display:grid;place-items:center;
+  color:var(--muted);border:1px solid var(--line)
+}
+.iconbtn:hover{color:var(--txt);background:var(--panel2)}
+
+/* ---------- rolės ---------- */
+.roles{display:flex;gap:4px;background:var(--panel2);padding:3px;border-radius:9px;border:1px solid var(--line)}
+.roles button{padding:5px 12px;border-radius:7px;font-size:13px;color:var(--muted);font-weight:500}
+.roles button[aria-selected="true"]{background:var(--accent);color:#fff}
+
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 90px}
+
+/* ---------- dienos juosta ---------- */
+.strip{display:flex;align-items:stretch;gap:7px;padding-bottom:10px}
+.daystrip{display:flex;gap:7px;overflow-x:auto;scroll-snap-type:x proximity;flex:1;scroll-behavior:smooth;padding-bottom:2px}
+.arrow{
+  flex:none;width:30px;border:1px solid var(--line);border-radius:11px;background:var(--panel);
+  color:var(--muted);font-size:19px;line-height:1
+}
+.arrow:hover{color:var(--txt);background:var(--panel2)}
+
+@media(max-width:620px){ .arrow{display:none} }
+.daystrip::-webkit-scrollbar{height:0}
+.day{
+  flex:0 0 auto;scroll-snap-align:start;min-width:74px;padding:9px 12px;border-radius:11px;
+  background:var(--panel);border:1px solid var(--line);text-align:center;transition:.12s
+}
+.day b{display:block;font-size:19px;line-height:1.1}
+.day span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.day em{display:block;font-style:normal;font-size:11px;color:var(--accent);margin-top:3px;font-weight:600}
+.day[aria-selected="true"]{background:var(--accent);border-color:var(--accent)}
+.day[aria-selected="true"] span,.day[aria-selected="true"] em{color:rgba(255,255,255,.85)}
+.day.today b::after{content:"";display:block;width:4px;height:4px;border-radius:50%;background:var(--accent);margin:2px auto 0}
+.day[aria-selected="true"].today b::after{background:#fff}
+
+/* ---------- įrankių juosta ---------- */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:16px 0 12px}
+.bar h2{font-size:17px;font-weight:650;letter-spacing:-.01em}
+.bar .sp{flex:1}
+select.inp,input.inp,textarea.inp{
+  background:var(--panel);border:1px solid var(--line);border-radius:9px;
+  padding:8px 11px;outline:none;width:100%
+}
+select.inp:focus,input.inp:focus,textarea.inp:focus{border-color:var(--accent)}
+.slim{width:auto;min-width:150px}
+.btn{
+  background:var(--accent);color:#fff;border-radius:9px;padding:9px 15px;font-weight:600;font-size:14px;
+  display:inline-flex;align-items:center;gap:7px
+}
+.btn.ghost{background:var(--panel);border:1px solid var(--line);color:var(--txt)}
+.btn:active{transform:translateY(1px)}
+
+/* ---------- kortelės ---------- */
+.group{margin-bottom:22px}
+.ghead{
+  display:flex;align-items:center;gap:9px;margin:0 2px 9px;
+  font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)
+}
+.ghead .count{background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:1px 8px;font-size:11px}
+.ghead.alert{color:var(--warn)}
+.cards{display:grid;gap:10px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px;
+  box-shadow:var(--shadow);position:relative;overflow:hidden
+}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:transparent}
+.card.s-nauja::before{background:var(--warn)}
+.card.s-priskirta::before{background:var(--accent)}
+.card.s-vykdoma::before{background:var(--warn)}
+.card.s-atlikta::before{background:var(--ok)}
+.card.s-nukelta::before{background:var(--muted)}
+.card.late{border-color:rgba(248,81,73,.45)}
+.chead{display:flex;align-items:flex-start;gap:10px;margin-bottom:7px}
+.time{
+  font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;min-width:46px;
+  color:var(--accent);flex:none;padding-top:1px
+}
+.time.none{color:var(--muted);font-weight:500;font-size:13px}
+.ctitle{flex:1;font-weight:600;line-height:1.35}
+.place{font-size:12.5px;color:var(--muted);margin:1px 0 0}
+.desc{font-size:14px;line-height:1.5;margin:4px 0 0}
+.note{
+  font-size:12.5px;color:var(--muted);margin-top:8px;padding:7px 10px;
+  background:var(--panel2);border-radius:8px;border-left:2px solid var(--line)
+}
+.cfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:11px}
+.cfoot .sp{flex:1}
+.chip{
+  font-size:11.5px;font-weight:650;padding:3px 9px;border-radius:20px;
+  border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap
+}
+.chip.nauja{color:var(--warn);border-color:rgba(210,153,34,.4)}
+.chip.priskirta{color:var(--accent);border-color:rgba(74,158,255,.4)}
+.chip.vykdoma{color:var(--warn);border-color:rgba(210,153,34,.4);background:rgba(210,153,34,.08)}
+.chip.atlikta{color:var(--ok);border-color:rgba(63,185,80,.4)}
+.chip.nukelta{color:var(--muted)}
+.who{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.av{
+  width:22px;height:22px;border-radius:50%;background:var(--accent-dim);color:var(--accent);
+  display:grid;place-items:center;font-size:10px;font-weight:700;flex:none
+}
+.act{
+  padding:7px 13px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+  font-size:13px;font-weight:600
+}
+.act.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.act.done{background:rgba(63,185,80,.12);border-color:rgba(63,185,80,.45);color:var(--ok)}
+.sel{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12.5px}
+
+.empty{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty .big{font-size:34px;margin-bottom:10px;opacity:.5}
+
+/* ---------- modalas ---------- */
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:60;padding:16px;overflow-y:auto}
+.ovl.on{display:block}
+.modal{
+  background:var(--panel);border:1px solid var(--line);border-radius:15px;max-width:560px;
+  margin:40px auto;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.4)
+}
+.modal h3{font-size:17px;margin-bottom:14px}
+.f{margin-bottom:11px}
+.f label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.mfoot{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
+
+/* ---------- toast ---------- */
+.toasts{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:80;display:grid;gap:8px;pointer-events:none}
+.toast{
+  background:var(--panel);border:1px solid var(--accent);border-radius:11px;padding:11px 14px;
+  box-shadow:0 8px 26px rgba(0,0,0,.35);font-size:13.5px;max-width:460px;margin:0 auto;width:100%;
+  animation:up .25s ease
+}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+.toast b{color:var(--accent)}
+
+.fab{
+  position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:50;
+  width:54px;height:54px;border-radius:50%;background:var(--accent);color:#fff;
+  display:grid;place-items:center;font-size:26px;box-shadow:0 6px 20px rgba(74,158,255,.4)
+}
+.install{
+  display:none;margin:0 0 14px;background:var(--accent-dim);border:1px solid var(--accent);
+  border-radius:11px;padding:11px 14px;font-size:13.5px;align-items:center;gap:10px
+}
+.install.on{display:flex}
+.install .sp{flex:1}
+
+@media(max-width:620px){
+  .wrap{padding:14px 12px 90px}
+  .brand small{display:none}
+  .roles button{padding:5px 9px;font-size:12.5px}
+  .row2{grid-template-columns:1fr}
+}
+
+/* ---------- keli atsakingi ---------- */
+.people{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:46vh;overflow-y:auto}
+.pchk{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel2);font-size:13.5px;cursor:pointer;
+  user-select:none;transition:.12s
+}
+.pchk:hover{border-color:var(--muted)}
+.pchk.on{border-color:var(--accent);background:var(--accent-dim)}
+.pchk input{accent-color:var(--accent);width:16px;height:16px;flex:none;margin:0}
+.pchk .av{width:24px;height:24px;font-size:10px}
+.avstack{display:flex;align-items:center}
+.avstack .av{margin-right:-7px;border:2px solid var(--panel)}
+.avstack .av:last-child{margin-right:3px}
+@media(max-width:620px){ .people{grid-template-columns:1fr} }
+
+/* ---------- laisvos dienos ---------- */
+.day.off b, .day.off span{color:var(--bad)}
+.day.off{border-color:rgba(248,81,73,.35);background:rgba(248,81,73,.06)}
+.day.off em{color:var(--bad)}
+.day.off[aria-selected="true"]{background:var(--bad);border-color:var(--bad)}
+.day.off[aria-selected="true"] b,
+.day.off[aria-selected="true"] span,
+.day.off[aria-selected="true"] em{color:#fff}
+.laisva{
+  display:inline-block;margin-left:9px;font-size:12px;font-weight:650;color:var(--bad);
+  background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.35);
+  border-radius:20px;padding:2px 9px;text-transform:none;letter-spacing:0;vertical-align:middle
+}
+.laisva-ispejimas:not(:empty){
+  color:var(--bad);font-size:12.5px;margin:-4px 0 11px;padding:7px 10px;
+  background:rgba(248,81,73,.1);border-radius:8px
+}
+
+/* ---------- rolių veiksmai ---------- */
+.act.del{color:var(--bad);border-color:rgba(248,81,73,.35)}
+.act.del:hover{background:rgba(248,81,73,.12)}
+.btn.pavojus{background:var(--bad)}
+.cfoot .who{font-size:12px}
+
+/* ---------- prisijungimas ---------- */
+#prisijungimas{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(1200px 500px at 50% -10%, rgba(74,158,255,.14), transparent 70%)
+}
+.pj-kortele{
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:26px 24px;width:100%;max-width:390px;box-shadow:0 14px 44px rgba(0,0,0,.35)
+}
+.pj-klaida{color:var(--bad);font-size:13px;min-height:18px;margin:2px 0 8px}
+.pj-demo{
+  margin-top:16px;font-size:12.5px;color:var(--muted);background:var(--panel2);
+  border:1px dashed var(--line);border-radius:9px;padding:10px 12px;line-height:1.6
+}
+.pj-demo code{background:var(--bg);padding:1px 5px;border-radius:5px;color:var(--txt)}
+.kas-prisijunges{display:flex;align-items:center;gap:8px;font-size:13px}
+.kas-prisijunges .pj-role{
+  font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 8px
+}
+.card.dim{opacity:.55}
+@media(max-width:620px){ .kas-prisijunges .pj-vardas{display:none} }

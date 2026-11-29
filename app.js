@@ -1,0 +1,832 @@
+/* =======================================================================
+   MKC DARBAI — ūkio ir renginių darbų programėlė
+   Veikia dviem režimais:
+     • DEMO  — kai config.js tuščias: duomenys tik šioje naršyklėje
+     • LIVE  — kai įrašytas Supabase URL ir anon raktas: bendra duomenų
+               bazė + atnaujinimai realiu laiku visuose telefonuose
+   ===================================================================== */
+
+const CFG = window.MKC_CONFIG || {};
+const LIVE = Boolean(CFG.url && CFG.anonKey);
+
+const BUSENOS = {
+  nauja:     "Nauja",
+  priskirta: "Priskirta",
+  vykdoma:   "Vykdoma",
+  atlikta:   "Atlikta",
+  nukelta:   "Nukelta"
+};
+
+const ZMONES = [
+  { id: "matukynas",   vardas: "Artūras Matukynas" },
+  { id: "murauskas",   vardas: "Virginijus Murauskas" },
+  { id: "kacinauskas", vardas: "Artūras Kačinauskas" },
+  { id: "brokas",      vardas: "Rimvydas Brokas" },
+  { id: "bakula",      vardas: "Vygandas Bakula" },
+  { id: "kulikauskas", vardas: "Giedrius Kulikauskas" },
+  { id: "kavaliauskas",vardas: "Vidas Kavaliauskas" },
+  { id: "urboniene",   vardas: "Aira Urbonienė" },
+  { id: "latoziene",   vardas: "Rita Latožienė" },
+  { id: "cirtautaite", vardas: "Daina Cirtautaitė" }
+];
+
+/* ---------- datos pagalbininkai ---------- */
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const SAVAITE = ["Sk", "Pr", "An", "Tr", "Kt", "Pn", "Št"];
+const MEN = ["sausio","vasario","kovo","balandžio","gegužės","birželio",
+             "liepos","rugpjūčio","rugsėjo","spalio","lapkričio","gruodžio"];
+const TODAY = iso(new Date());
+function pridetiDienas(isoStr, n) {
+  const d = new Date(isoStr + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return iso(d);
+}
+function ilgaData(isoStr) {
+  if (!isoStr) return "Be datos";
+  const d = new Date(isoStr + "T12:00:00");
+  return `${MEN[d.getMonth()]} ${d.getDate()} d., ${["sekmadienis","pirmadienis","antradienis","trečiadienis","ketvirtadienis","penktadienis","šeštadienis"][d.getDay()]}`;
+}
+/* ---------- laisvos dienos ----------
+   Komandos laisvadieniai: sekmadieniai ir pirmadieniai.
+   Valstybės šventės: Darbo kodekso 123 str. 1 d. sąrašas
+   (sausio 1, vasario 16, kovo 11, Velykos ir antroji Velykų diena,
+    gegužės 1, pirmasis gegužės sekmadienis, pirmasis birželio sekmadienis,
+    birželio 24, liepos 6, rugpjūčio 15, lapkričio 1 ir 2,
+    gruodžio 24, 25 ir 26). */
+const KOMANDOS_LAISVOS = [0, 1];            // 0 = sekmadienis, 1 = pirmadienis
+
+function velykos(m) {                        // Gauso algoritmas, vakarietiškos Velykos
+  const a = m % 19, b = Math.floor(m / 100), c = m % 100;
+  const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const mm = Math.floor((a + 11 * h + 22 * l) / 451);
+  const men = Math.floor((h + l - 7 * mm + 114) / 31);
+  const dien = ((h + l - 7 * mm + 114) % 31) + 1;
+  return new Date(m, men - 1, dien);
+}
+
+function pirmasSekmadienis(metai, menuo) {   // menuo: 0 = sausis
+  const d = new Date(metai, menuo, 1);
+  d.setDate(1 + ((7 - d.getDay()) % 7));
+  return d;
+}
+
+const sventesCache = {};
+function sventes(metai) {
+  if (sventesCache[metai]) return sventesCache[metai];
+  const v = velykos(metai);
+  const v2 = new Date(v); v2.setDate(v.getDate() + 1);
+  const m = {
+    [`${metai}-01-01`]: "Naujieji metai",
+    [`${metai}-02-16`]: "Valstybės atkūrimo diena",
+    [`${metai}-03-11`]: "Nepriklausomybės atkūrimo diena",
+    [iso(v)]:  "Velykos",
+    [iso(v2)]: "Antroji Velykų diena",
+    [`${metai}-05-01`]: "Tarptautinė darbo diena",
+    [iso(pirmasSekmadienis(metai, 4))]: "Motinos diena",
+    [iso(pirmasSekmadienis(metai, 5))]: "Tėvo diena",
+    [`${metai}-06-24`]: "Rasos ir Joninės",
+    [`${metai}-07-06`]: "Valstybės diena",
+    [`${metai}-08-15`]: "Žolinė",
+    [`${metai}-11-01`]: "Visų Šventųjų diena",
+    [`${metai}-11-02`]: "Vėlinės",
+    [`${metai}-12-24`]: "Kūčios",
+    [`${metai}-12-25`]: "Kalėdos",
+    [`${metai}-12-26`]: "Antroji Kalėdų diena"
+  };
+  sventesCache[metai] = m;
+  return m;
+}
+
+/* grąžina null arba { svente:bool, pavadinimas } */
+function laisva(isoStr) {
+  if (!isoStr) return null;
+  const metai = Number(isoStr.slice(0, 4));
+  const pav = sventes(metai)[isoStr];
+  if (pav) return { svente: true, pavadinimas: pav };
+  const dn = new Date(isoStr + "T12:00:00").getDay();
+  if (KOMANDOS_LAISVOS.includes(dn))
+    return { svente: false, pavadinimas: "komandos laisva diena" };
+  return null;
+}
+
+const zmogus = id => ZMONES.find(z => z.id === id);
+/* atsakingų sąrašas; senas vieno asmens laukas irgi suprantamas */
+const atsak = u => Array.isArray(u.atsakingi) ? u.atsakingi : (u.atsakingas ? [u.atsakingas] : []);
+const pavarde = id => { const z = zmogus(id); return z ? (z.vardas.split(" ")[1] || z.vardas) : ""; };
+const inicialai = v => v ? v.split(" ").map(x => x[0]).join("").slice(0, 2).toUpperCase() : "?";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+/* ---------- pradiniai duomenys (tikri gruodžio darbai) ---------- */
+function seed() {
+  const d1 = "2026-12-01", d4 = "2026-12-04";
+  return [
+    { id:"u1", data:d1, laikas:"10:00", vieta:"Didžioji salė", renginys:"Profesinio rengimo centro renginys",
+      uzduotis:"Pastatyti profesinio rengimo centro rėmą; tentas rūbinėje, nuleidžiamas prie pat rėmo apačios; patiesti raudoną kilimą",
+      atsakingi:["matukynas","brokas"], busena:"priskirta", pastaba:"", atlikta_data:null },
+    { id:"u2", data:d1, laikas:"10:30", vieta:"Miesto erdvė", renginys:"Prakartėlė",
+      uzduotis:"Prakartėlės statymas ir gyvulių vežimas",
+      atsakingi:["murauskas"], busena:"vykdoma", pastaba:"", atlikta_data:null },
+    { id:"u3", data:d1, laikas:null, vieta:"Miesto erdvė", renginys:"Prakartėlė",
+      uzduotis:"Kupolo puošyba po prakartėlės pastatymo",
+      atsakingi:[], busena:"nauja", pastaba:"Vykdoma iškart po prakartėlės pastatymo", atlikta_data:null },
+    { id:"u4", data:d4, laikas:"08:30", vieta:"Seimas, Vilnius", renginys:"R. Bartkaus instaliacija",
+      uzduotis:"Instaliacijos nuvežimas į Seimą; telferis pristatomas remontui į Pramonės g. 101, Vilnius",
+      atsakingi:[], busena:"nauja",
+      pastaba:"Kontaktinis asmuo sandėlininkas Žilvinas, tel. +370 615 12787. Pietų pertrauka 12–13 val.", atlikta_data:null },
+    { id:"u5", data:d4, laikas:null, vieta:"Vidara", renginys:"",
+      uzduotis:"25 renginių tvorelių parsivežimas",
+      atsakingi:["bakula"], busena:"priskirta", pastaba:"", atlikta_data:null },
+    { id:"u6", data:d4, laikas:null, vieta:"Didžioji salė", renginys:"",
+      uzduotis:"Priimti grąžinamą rėmą ir raudoną kilimą iš „Spindulio“",
+      atsakingi:[], busena:"nauja", pastaba:"Paskolinta; grąžinimas gruodžio 4 d.", atlikta_data:null },
+    { id:"u7", data:"2026-12-02", laikas:null, vieta:"Liudvinavas", renginys:"",
+      uzduotis:"Nuvežti 6 pakylas su laiptais ir 50 cm kojomis",
+      atsakingi:[], busena:"nauja", pastaba:"Laiką derinti su Liudvinavo skyriumi", atlikta_data:null },
+    { id:"u8", data:"2026-12-02", laikas:null, vieta:"Mažoji salė", renginys:"",
+      uzduotis:"Rozetės mažojoje salėje",
+      atsakingi:["kacinauskas"], busena:"priskirta", pastaba:"", atlikta_data:null },
+    { id:"u9", data:"2026-12-03", laikas:null, vieta:"Garažas → Sidabros kabinetas", renginys:"",
+      uzduotis:"Lentynų pernešimas iš garažo",
+      atsakingi:[], busena:"nauja", pastaba:"", atlikta_data:null },
+    { id:"u10", data:"2026-12-03", laikas:null, vieta:"Didžioji scena", renginys:"",
+      uzduotis:"Scenoje perkabinti kulisus",
+      atsakingi:["kulikauskas"], busena:"nauja", pastaba:"Prieš pradedant suderinti su koordinatoriumi", atlikta_data:null }
+  ];
+}
+
+/* =======================================================================
+   DUOMENŲ SLUOKSNIS
+   ===================================================================== */
+const Duomenys = {
+  uzduotys: [],
+  sb: null,
+
+  async start(onChange) {
+    this.onChange = onChange;
+    if (LIVE) {
+      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+      this.sb = createClient(CFG.url, CFG.anonKey);
+      await this.perkrauti();
+      this.sb.channel("uzduotys-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "uzduotys" }, p => {
+          this.pritaikyti(p);
+          onChange(this.zinute(p));
+        })
+        .subscribe();
+    } else {
+      try {
+        const saved = localStorage.getItem("mkc-darbai");
+        this.uzduotys = saved ? JSON.parse(saved) : seed();
+      } catch (e) { this.uzduotys = seed(); }
+      // demo režime pakeitimai keliauja tarp atvertų kortelių tame pačiame įrenginyje
+      try {
+        this.kanalas = new BroadcastChannel("mkc-darbai");
+        this.kanalas.onmessage = ev => {
+          this.uzduotys = ev.data.uzduotys;
+          onChange(ev.data.zinute);
+        };
+      } catch (e) {}
+    }
+  },
+
+  async perkrauti() {
+    const { data, error } = await this.sb.from("uzduotys").select("*");
+    if (!error && data) this.uzduotys = data;
+  },
+
+  pritaikyti(p) {
+    if (p.eventType === "INSERT") this.uzduotys.push(p.new);
+    else if (p.eventType === "UPDATE")
+      this.uzduotys = this.uzduotys.map(u => u.id === p.new.id ? p.new : u);
+    else if (p.eventType === "DELETE")
+      this.uzduotys = this.uzduotys.filter(u => u.id !== p.old.id);
+  },
+
+  zinute(p) {
+    if (p.eventType === "INSERT") return `Naujas darbas: ${p.new.uzduotis}`;
+    if (p.eventType === "UPDATE") return `Pakeista: ${p.new.uzduotis}`;
+    return "Darbas pašalintas";
+  },
+
+  async irasyti(id, patch, zinute) {
+    this.uzduotys = this.uzduotys.map(u => u.id === id ? { ...u, ...patch } : u);
+    if (LIVE) await this.sb.from("uzduotys").update(patch).eq("id", id);
+    else this.vietoje(zinute);
+  },
+
+  async salinti(id) {
+    const u = this.uzduotys.find(x => x.id === id);
+    this.uzduotys = this.uzduotys.filter(x => x.id !== id);
+    if (LIVE) await this.sb.from("uzduotys").delete().eq("id", id);
+    else this.vietoje(`Darbas ištrintas: ${u ? u.uzduotis : ""}`);
+  },
+
+  async prideti(t) {
+    this.uzduotys.push(t);
+    if (LIVE) await this.sb.from("uzduotys").insert(t);
+    else this.vietoje(`Naujas darbas: ${t.uzduotis}`);
+  },
+
+  vietoje(zinute) {
+    try { localStorage.setItem("mkc-darbai", JSON.stringify(this.uzduotys)); } catch (e) {}
+    try { this.kanalas && this.kanalas.postMessage({ uzduotys: this.uzduotys, zinute }); } catch (e) {}
+  }
+};
+
+/* =======================================================================
+   BŪSENA IR VAIZDAS
+   ===================================================================== */
+const S = {
+  vaizdas: "darbai",               // darbai | naudotojai
+  role: "koordinatorius",          // arba darbuotojo id
+  diena: TODAY,                    // pasirinkta diena koordinatoriaus vaizde
+  filtras: "",                     // atsakingo filtras
+  rodytiAtliktus: false,
+  dienos: 45,                      // kiek dienų į priekį juostoje (auginama slenkant)
+  slinktis: 0                      // juostos padėtis, kad nenušoktų perpiešus
+};
+
+const $ = s => document.querySelector(s);
+
+function temaPradzia() {
+  let t = "dark";
+  try { t = localStorage.getItem("mkc-tema") || "dark"; } catch (e) {}
+  document.documentElement.dataset.theme = t;
+}
+function temaKeisti() {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem("mkc-tema", t); } catch (e) {}
+}
+
+/* ---------- rikiavimas ---------- */
+function rikiuoti(a, b) {
+  if (!a.laikas && b.laikas) return 1;
+  if (a.laikas && !b.laikas) return -1;
+  if (a.laikas && b.laikas) return a.laikas.localeCompare(b.laikas);
+  return 0;
+}
+const veluoja = u => u.data && u.data < TODAY && u.busena !== "atlikta" && u.busena !== "nukelta";
+
+/* ---------- kortelė ---------- */
+function kortele(u, kaip) {
+  const kas = atsak(u);
+  const kl = `card s-${u.busena}${veluoja(u) ? " late" : ""}`;
+  const laikas = u.laikas
+    ? `<div class="time">${u.laikas}</div>`
+    : `<div class="time none">—</div>`;
+
+  let veiksmai = "";
+  if (kaip === "darbuotojas") {
+    veiksmai = u.busena === "atlikta"
+      ? `<button class="act" data-veiksmas="atzymeti" data-id="${u.id}">Atžymėti</button>`
+      : `<button class="act go" data-veiksmas="atlikti" data-id="${u.id}">Pažymėti atliktu</button>`;
+  } else {
+    veiksmai = `
+      <button class="act" data-veiksmas="priskirti" data-id="${u.id}">
+        ${kas.length ? "Keisti atsakingus" : "Priskirti"}
+      </button>
+      <select class="sel" data-veiksmas="busena" data-id="${u.id}">
+        ${Object.entries(BUSENOS).map(([k, v]) =>
+          `<option value="${k}"${k === u.busena ? " selected" : ""}>${v}</option>`).join("")}
+      </select>
+      <button class="act" data-veiksmas="perkelti" data-id="${u.id}" title="Perkelti į kitą dieną">Perkelti</button>
+      <button class="act del" data-veiksmas="trinti" data-id="${u.id}" title="Ištrinti">Ištrinti</button>`;
+  }
+
+  return `
+  <article class="${kl}">
+    <div class="chead">
+      ${laikas}
+      <div style="flex:1">
+        <div class="ctitle">${esc(u.uzduotis)}</div>
+        <p class="place">${esc(u.vieta || "")}${u.renginys ? " · " + esc(u.renginys) : ""}${veluoja(u) ? " · <b style='color:var(--bad)'>terminas praėjo</b>" : ""}${laisva(u.data) ? " · <b style='color:var(--bad)'>" + esc(laisva(u.data).svente ? laisva(u.data).pavadinimas : "laisva diena") + "</b>" : ""}</p>
+      </div>
+    </div>
+    ${u.pastaba ? `<div class="note">${esc(u.pastaba)}</div>` : ""}
+    <div class="cfoot">
+      <span class="chip ${u.busena}">${BUSENOS[u.busena]}</span>
+      ${u.busena === "atlikta" && u.atliko
+        ? `<span class="who">pažymėjo ${esc(pavarde(u.atliko))}${u.atlikta_data ? ", " + u.atlikta_data : ""}</span>` : ""}
+      ${kaip === "darbuotojas"
+        ? (kas.length > 1
+            ? `<span class="who">Kartu: ${kas.filter(x => x !== S.role).map(x => esc(pavarde(x))).join(", ")}</span>`
+            : "")
+        : (kas.length
+            ? `<span class="who">
+                 <span class="avstack">${kas.slice(0, 4).map(x =>
+                   `<span class="av" title="${esc(zmogus(x) ? zmogus(x).vardas : "")}">${inicialai(zmogus(x) && zmogus(x).vardas)}</span>`).join("")}</span>
+                 ${kas.length === 1 ? esc(pavarde(kas[0])) : kas.length + " darbuotojai"}
+               </span>`
+            : `<span class="who" style="color:var(--warn)">be atsakingo</span>`)}
+      <span class="sp"></span>
+      ${veiksmai}
+    </div>
+  </article>`;
+}
+
+function grupe(pav, sarasas, kaip, alert) {
+  if (!sarasas.length) return "";
+  return `<section class="group">
+    <div class="ghead${alert ? " alert" : ""}">${pav}<span class="count">${sarasas.length}</span></div>
+    <div class="cards">${sarasas.sort(rikiuoti).map(u => kortele(u, kaip)).join("")}</div>
+  </section>`;
+}
+
+/* ---------- vaizdai ---------- */
+function dienuMygtukai() {
+  let h = "";
+  for (let i = -1; i < S.dienos; i++) {
+    const d = pridetiDienas(TODAY, i);
+    const dt = new Date(d + "T12:00:00");
+    const kiek = Duomenys.uzduotys.filter(u => u.data === d && u.busena !== "atlikta").length;
+    const l = laisva(d);
+    const zyme = kiek ? kiek + " d." : (l && l.svente ? esc(l.pavadinimas.split(" ")[0]) : "&nbsp;");
+    h += `<button class="day${d === TODAY ? " today" : ""}${l ? " off" : ""}" data-diena="${d}"
+            aria-selected="${d === S.diena}" title="${l ? esc(l.pavadinimas) : ""}">
+            <span>${SAVAITE[dt.getDay()]}</span><b>${dt.getDate()}</b>
+            <em>${zyme}</em>
+          </button>`;
+  }
+  return h;
+}
+
+function dienuJuosta() {
+  return `
+    <div class="strip">
+      <button class="arrow" data-slinkti="-1" aria-label="Ankstesnės dienos">‹</button>
+      <div class="daystrip" id="juosta">${dienuMygtukai()}</div>
+      <button class="arrow" data-slinkti="1" aria-label="Vėlesnės dienos">›</button>
+    </div>`;
+}
+
+/* juostos slinktis: atmenama padėtis, o pasirinkta diena visada matoma */
+function tvarkytiJuosta(sokti) {
+  const j = document.getElementById("juosta");
+  if (!j) return;
+  j.scrollLeft = S.slinktis;
+  if (sokti) {
+    const akt = j.querySelector('[aria-selected="true"]');
+    if (akt) akt.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }
+  j.onscroll = () => {
+    S.slinktis = j.scrollLeft;
+    // priartėjus prie pabaigos juosta pratęsiama — slinkti galima kiek nori
+    if (j.scrollLeft + j.clientWidth > j.scrollWidth - 300 && S.dienos < 400) {
+      S.dienos += 30;
+      const pad = j.scrollLeft;
+      j.innerHTML = dienuMygtukai();
+      j.scrollLeft = pad;
+    }
+  };
+}
+
+function koordinatoriausVaizdas() {
+  const visi = Duomenys.uzduotys.filter(u => u.data === S.diena);
+  const matomi = visi.filter(u =>
+    (!S.filtras || atsak(u).includes(S.filtras)) &&
+    (S.rodytiAtliktus || u.busena !== "atlikta"));
+
+  const bePriskyrimo = matomi.filter(u => !atsak(u).length);
+  const priskirti    = matomi.filter(u => atsak(u).length);
+  const vel = Duomenys.uzduotys.filter(u => veluoja(u) && u.data !== S.diena);
+
+  const sarasas = ZMONES.map(p =>
+    `<option value="${p.id}"${S.filtras === p.id ? " selected" : ""}>${esc(p.vardas)}</option>`).join("");
+
+  return `
+    ${dienuJuosta()}
+    <div class="bar">
+      <h2>${ilgaData(S.diena)}
+        ${laisva(S.diena)
+          ? `<span class="laisva">${esc(laisva(S.diena).svente
+              ? laisva(S.diena).pavadinimas
+              : "laisva diena")}</span>` : ""}
+      </h2>
+      <span class="sp"></span>
+      <select class="inp slim" id="f-atsakingas"><option value="">Visi darbuotojai</option>${sarasas}</select>
+      <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
+    </div>
+    ${vel.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
+        <span>⚠</span><span class="sp"><b>${vel.length}</b> neatlikti darbai iš praėjusių dienų</span>
+      </div>` : ""}
+    ${grupe("Nepriskirta", bePriskyrimo, "koordinatorius", true)}
+    ${grupe("Priskirti darbai", priskirti, "koordinatorius")}
+    ${!matomi.length ? `<div class="empty"><div class="big">✓</div>Šią dieną darbų nėra</div>` : ""}
+  `;
+}
+
+function darbuotojoVaizdas() {
+  const mano = Duomenys.uzduotys.filter(u => atsak(u).includes(S.role));
+  const siandien = mano.filter(u => u.data === TODAY && u.busena !== "atlikta");
+  const rytoj    = mano.filter(u => u.data === pridetiDienas(TODAY, 1) && u.busena !== "atlikta");
+  const veliau   = mano.filter(u => u.data > pridetiDienas(TODAY, 1) && u.busena !== "atlikta");
+  const pavėlavę = mano.filter(u => veluoja(u));
+  const atlikti  = mano.filter(u => u.busena === "atlikta");
+  const z = zmogus(S.role);
+
+  return `
+    <div class="bar"><h2>${esc(z ? z.vardas : "Mano darbai")}</h2>
+      <span class="sp"></span>
+      <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Atlikti darbai"}</button>
+    </div>
+    ${grupe("Pavėluoti", pavėlavę, "darbuotojas", true)}
+    ${grupe("Šiandien", siandien, "darbuotojas")}
+    ${grupe("Rytoj", rytoj, "darbuotojas")}
+    ${grupe("Vėliau", veliau, "darbuotojas")}
+    ${S.rodytiAtliktus ? grupe("Atlikti", atlikti, "darbuotojas") : ""}
+    ${!siandien.length && !rytoj.length && !veliau.length && !pavėlavę.length
+      ? `<div class="empty"><div class="big">✓</div>Šiuo metu tau priskirtų darbų nėra</div>` : ""}
+  `;
+}
+
+function piesti() {
+  const admin = Seansas.adminas();
+  if (S.vaizdas === "naudotojai" && admin) { piestiNaudotojus(); return; }
+  $("#turinys").innerHTML = admin ? koordinatoriausVaizdas() : darbuotojoVaizdas();
+  $("#fab").style.display = admin ? "grid" : "none";
+  $("#naudotojai-mygtukas").style.display = admin ? "grid" : "none";
+  if (admin) tvarkytiJuosta(false);
+}
+
+/* ---------- darbuotojų paskyros (tik administratoriui) ---------- */
+async function piestiNaudotojus() {
+  $("#fab").style.display = "none";
+  const sar = await Naudotojai.sarasas();
+  $("#turinys").innerHTML = `
+    <div class="bar">
+      <h2>Darbuotojų paskyros</h2>
+      <span class="sp"></span>
+      <button class="btn ghost" data-vaizdas="darbai">← Atgal į darbus</button>
+      <button class="btn" id="n-paskyra">+ Nauja paskyra</button>
+    </div>
+    <p class="place" style="margin-bottom:14px">
+      Prisijungimo vardas sudaromas iš vardo ir pavardės: <b>vardas.pavarde</b>.
+      Slaptažodį sukuria ir keičia tik administratorius — darbuotojas pats jo pakeisti negali.
+    </p>
+    <div class="cards">
+      ${sar.map(n => `
+        <article class="card${n.aktyvus ? "" : " dim"}">
+          <div class="chead">
+            <span class="av" style="width:34px;height:34px;font-size:12px">${inicialai(
+              n.darbuotojas && zmogus(n.darbuotojas) ? zmogus(n.darbuotojas).vardas : "A A")}</span>
+            <div style="flex:1">
+              <div class="ctitle">${esc(n.vardas)}</div>
+              <p class="place">
+                ${n.darbuotojas && zmogus(n.darbuotojas) ? esc(zmogus(n.darbuotojas).vardas) : "—"} ·
+                ${n.role === "administratorius" ? "administratorius" : "darbuotojas"}
+                ${n.aktyvus ? "" : " · <b style='color:var(--bad)'>išjungta</b>"}
+              </p>
+            </div>
+          </div>
+          <div class="cfoot">
+            <span class="sp"></span>
+            <button class="act" data-nveiksmas="slaptazodis" data-n="${esc(n.vardas)}">Keisti slaptažodį</button>
+            <button class="act${n.aktyvus ? " del" : ""}" data-nveiksmas="perjungti" data-n="${esc(n.vardas)}">
+              ${n.aktyvus ? "Išjungti" : "Įjungti"}
+            </button>
+          </div>
+        </article>`).join("")}
+    </div>`;
+  window.__naudotojai = sar;
+}
+
+/* ---------- pranešimai ---------- */
+function toast(txt) {
+  if (!txt) return;
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = `<b>Atnaujinta.</b> ${esc(txt)}`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+/* =======================================================================
+   ĮVYKIAI
+   ===================================================================== */
+document.addEventListener("click", async e => {
+  const d = e.target.closest("[data-diena]");
+  if (d) { S.diena = d.dataset.diena; piesti(); tvarkytiJuosta(true); return; }
+
+  const sl = e.target.closest("[data-slinkti]");
+  if (sl) {
+    const j = document.getElementById("juosta");
+    if (j) j.scrollBy({ left: Number(sl.dataset.slinkti) * 260, behavior: "smooth" });
+    return;
+  }
+
+  const v = e.target.closest("[data-veiksmas]");
+  if (v && v.tagName === "BUTTON") {
+    const id = v.dataset.id;
+    if (v.dataset.veiksmas === "priskirti") { atidarytiPriskyrima(id); return; }
+    const u = Duomenys.uzduotys.find(x => x.id === id);
+    if (v.dataset.veiksmas === "perkelti") { atidarytiPerkelima(id); return; }
+    if (v.dataset.veiksmas === "trinti")   { atidarytiTrynima(id); return; }
+    if (v.dataset.veiksmas === "pradeti")
+      await Duomenys.irasyti(id, { busena: "vykdoma" }, `${u.uzduotis} — pradėta`);
+    if (v.dataset.veiksmas === "atlikti")
+      await Duomenys.irasyti(id, {
+        busena: "atlikta", atlikta_data: TODAY,
+        atliko: S.role === "koordinatorius" ? null : S.role
+      }, `${u.uzduotis} — atlikta${S.role === "koordinatorius" ? "" : " (" + pavarde(S.role) + ")"}`);
+    if (v.dataset.veiksmas === "atzymeti")
+      await Duomenys.irasyti(id, {
+        busena: atsak(u).length ? "priskirta" : "nauja", atlikta_data: null, atliko: null
+      }, `${u.uzduotis} — atžymėta kaip neatlikta`);
+    piesti(); return;
+  }
+
+  if (e.target.id === "f-atlikti") { S.rodytiAtliktus = !S.rodytiAtliktus; piesti(); return; }
+  if (e.target.id === "tema") { temaKeisti(); return; }
+  if (e.target.id === "fab") { atidarytiForma(); return; }
+  if (e.target.id === "atsaukti" || e.target.id === "ovl") { $("#ovl").classList.remove("on"); return; }
+  if (e.target.id === "pr-atsaukti" || e.target.id === "ovl-pr") { $("#ovl-pr").classList.remove("on"); return; }
+  if (e.target.id === "pr-irasyti") { await issaugotiPriskyrima(); return; }
+  if (e.target.id === "pk-atsaukti" || e.target.id === "ovl-pk") { $("#ovl-pk").classList.remove("on"); return; }
+  if (e.target.id === "pk-irasyti") { await issaugotiPerkelima(); return; }
+  if (e.target.id === "tr-atsaukti" || e.target.id === "ovl-tr") { $("#ovl-tr").classList.remove("on"); return; }
+  if (e.target.id === "tr-trinti") {
+    await Duomenys.salinti(trinama);
+    $("#ovl-tr").classList.remove("on");
+    piesti(); return;
+  }
+});
+
+document.addEventListener("change", async e => {
+  if (e.target.matches('.pchk input')) { e.target.closest('.pchk').classList.toggle('on', e.target.checked); }
+  if (e.target.id === "pk-data") {
+    const l = laisva(e.target.value);
+    $("#pk-ispejimas").innerHTML = l
+      ? `Dėmesio: ${esc(l.svente ? l.pavadinimas + " — valstybės šventė" : "sekmadienis arba pirmadienis, komandos laisva diena")}`
+      : "";
+    return;
+  }
+  if (e.target.id === "n-data") {
+    const l = laisva(e.target.value);
+    $("#n-ispejimas").innerHTML = l
+      ? `Dėmesio: ${esc(l.svente ? l.pavadinimas + " — valstybės šventė" : "sekmadienis arba pirmadienis, komandos laisva diena")}`
+      : "";
+    return;
+  }
+  if (e.target.id === "f-atsakingas") { S.filtras = e.target.value; piesti(); return; }
+
+  const v = e.target.closest("[data-veiksmas]");
+  if (v && v.tagName === "SELECT") {
+    const id = v.dataset.id;
+    const u = Duomenys.uzduotys.find(x => x.id === id);
+    if (v.dataset.veiksmas === "busena")
+      await Duomenys.irasyti(id, {
+        busena: v.value,
+        atlikta_data: v.value === "atlikta" ? TODAY : null
+      }, `${u.uzduotis} — ${BUSENOS[v.value].toLowerCase()}`);
+    piesti();
+  }
+});
+
+/* ---------- kelių atsakingų priskyrimas ---------- */
+let priskiriama = null;
+
+function zmoniuVarneles(pazymeti, vardas) {
+  return `<div class="people">` + ZMONES.map(p => `
+    <label class="pchk${pazymeti.includes(p.id) ? " on" : ""}">
+      <input type="checkbox" name="${vardas}" value="${p.id}"${pazymeti.includes(p.id) ? " checked" : ""}>
+      <span class="av">${inicialai(p.vardas)}</span>${esc(p.vardas)}
+    </label>`).join("") + `</div>`;
+}
+
+function atidarytiPriskyrima(id) {
+  priskiriama = id;
+  const u = Duomenys.uzduotys.find(x => x.id === id);
+  $("#pr-uzduotis").textContent = u.uzduotis;
+  $("#pr-sarasas").innerHTML = zmoniuVarneles(atsak(u), "pr");
+  $("#ovl-pr").classList.add("on");
+}
+
+async function issaugotiPriskyrima() {
+  const u = Duomenys.uzduotys.find(x => x.id === priskiriama);
+  const kas = [...document.querySelectorAll('#pr-sarasas input:checked')].map(i => i.value);
+  await Duomenys.irasyti(priskiriama, {
+    atsakingi: kas,
+    busena: kas.length && u.busena === "nauja" ? "priskirta" : (!kas.length && u.busena === "priskirta" ? "nauja" : u.busena)
+  }, `${u.uzduotis} — ${kas.length ? "priskirta: " + kas.map(pavarde).join(", ") : "atsakingi pašalinti"}`);
+  $("#ovl-pr").classList.remove("on");
+  piesti();
+}
+
+/* ---------- perkėlimas į kitą dieną ---------- */
+let perkeliama = null;
+function atidarytiPerkelima(id) {
+  perkeliama = id;
+  const u = Duomenys.uzduotys.find(x => x.id === id);
+  $("#pk-uzduotis").textContent = u.uzduotis;
+  $("#pk-data").value = u.data || "";
+  $("#pk-laikas").value = u.laikas || "";
+  $("#pk-ispejimas").innerHTML = "";
+  $("#ovl-pk").classList.add("on");
+}
+async function issaugotiPerkelima() {
+  const u = Duomenys.uzduotys.find(x => x.id === perkeliama);
+  const nd = $("#pk-data").value, nl = $("#pk-laikas").value || null;
+  if (!nd) { $("#pk-ispejimas").innerHTML = "Data privaloma"; return; }
+  await Duomenys.irasyti(perkeliama, { data: nd, laikas: nl },
+    `${u.uzduotis} — perkelta į ${ilgaData(nd)}${nl ? ", " + nl : ""}`);
+  $("#ovl-pk").classList.remove("on");
+  piesti();
+}
+
+/* ---------- trynimas ---------- */
+let trinama = null;
+function atidarytiTrynima(id) {
+  trinama = id;
+  const u = Duomenys.uzduotys.find(x => x.id === id);
+  $("#tr-uzduotis").textContent = u.uzduotis;
+  $("#ovl-tr").classList.add("on");
+}
+
+/* ---------- naujo darbo forma ---------- */
+function atidarytiForma() {
+  $("#ovl").classList.add("on");
+  $("#n-data").value = S.diena;
+  $("#n-uzduotis").value = "";
+  $("#n-vieta").value = "";
+  $("#n-renginys").value = "";
+  $("#n-laikas").value = "";
+  $("#n-pastaba").value = "";
+  $("#n-ispejimas").innerHTML = "";
+  $("#n-atsakingas").innerHTML = zmoniuVarneles([], "n");
+  setTimeout(() => $("#n-uzduotis").focus(), 50);
+}
+
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (e.target.id !== "forma") return;
+  if (!$("#n-data").value) {
+    $("#n-ispejimas").innerHTML = "Data privaloma — darbas be datos neįvedamas";
+    return;
+  }
+  const t = {
+    id: "u" + Date.now(),
+    data: $("#n-data").value,
+    laikas: $("#n-laikas").value || null,
+    vieta: $("#n-vieta").value.trim(),
+    renginys: $("#n-renginys").value.trim(),
+    uzduotis: $("#n-uzduotis").value.trim(),
+    pastaba: $("#n-pastaba").value.trim(),
+    atsakingi: [...document.querySelectorAll('#n-atsakingas input:checked')].map(i => i.value),
+    busena: document.querySelector('#n-atsakingas input:checked') ? "priskirta" : "nauja",
+    atlikta_data: null
+  };
+  if (!t.uzduotis) return;
+  await Duomenys.prideti(t);
+  $("#ovl").classList.remove("on");
+  piesti();
+});
+
+/* ---------- diegimas į telefoną ---------- */
+let diegimas = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault(); diegimas = e;
+  $("#install").classList.add("on");
+});
+document.addEventListener("click", async e => {
+  if (e.target.id === "install-btn" && diegimas) {
+    diegimas.prompt(); diegimas = null; $("#install").classList.remove("on");
+  }
+  if (e.target.id === "install-x") $("#install").classList.remove("on");
+});
+
+/* ---------- prisijungimo ekranas ---------- */
+function rodytiPrisijungima(klaida) {
+  $("#programa").style.display = "none";
+  $("#prisijungimas").style.display = "flex";
+  $("#pj-klaida").textContent = klaida || "";
+  $("#pj-demo").style.display = LIVE ? "none" : "block";
+}
+
+async function bandytiPrisijungti() {
+  const v = $("#pj-vardas").value.trim();
+  const sl = $("#pj-slaptazodis").value;
+  if (!v || !sl) { $("#pj-klaida").textContent = "Įvesk prisijungimo vardą ir slaptažodį"; return; }
+  $("#pj-mygtukas").disabled = true;
+  const klaida = await Seansas.prisijungti(v, sl);
+  $("#pj-mygtukas").disabled = false;
+  if (klaida) { $("#pj-klaida").textContent = klaida; return; }
+  paleistiPrograma();
+}
+
+function paleistiPrograma() {
+  $("#prisijungimas").style.display = "none";
+  $("#programa").style.display = "block";
+  S.role = Seansas.adminas() ? "koordinatorius" : Seansas.as.darbuotojas;
+  S.vaizdas = "darbai";
+  const z = Seansas.as.darbuotojas && zmogus(Seansas.as.darbuotojas);
+  $("#kas-prisijunges").innerHTML =
+    `<span class="av">${inicialai(z ? z.vardas : "A A")}</span>
+     <span class="pj-vardas">${esc(z ? z.vardas : Seansas.as.vardas)}</span>
+     <span class="pj-role">${Seansas.adminas() ? "administratorius" : "darbuotojas"}</span>`;
+  piesti();
+}
+
+document.addEventListener("click", async e => {
+  if (e.target.id === "pj-mygtukas") { await bandytiPrisijungti(); return; }
+  if (e.target.id === "atsijungti") { await Seansas.atsijungti(); location.reload(); return; }
+  if (e.target.id === "naudotojai-mygtukas") { S.vaizdas = "naudotojai"; piesti(); return; }
+
+  const vz = e.target.closest("[data-vaizdas]");
+  if (vz) { S.vaizdas = vz.dataset.vaizdas; piesti(); return; }
+
+  const nv = e.target.closest("[data-nveiksmas]");
+  if (nv) {
+    const n = (window.__naudotojai || []).find(x => x.vardas === nv.dataset.n);
+    if (!n) return;
+    if (nv.dataset.nveiksmas === "slaptazodis") {
+      naudotojasRedaguojamas = n;
+      $("#sl-vardas").textContent = n.vardas;
+      $("#sl-slaptazodis").value = sugalvotiSlaptazodi();
+      $("#sl-klaida").textContent = "";
+      $("#ovl-sl").classList.add("on");
+    }
+    if (nv.dataset.nveiksmas === "perjungti") {
+      await Naudotojai.perjungti(n);
+      piesti();
+    }
+  }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && $("#prisijungimas").style.display !== "none") bandytiPrisijungti();
+});
+
+/* ---------- naujos paskyros ir slaptažodžio langai ---------- */
+let naudotojasRedaguojamas = null;
+
+document.addEventListener("click", async e => {
+  if (e.target.id === "n-paskyra") {
+    $("#np-vardas").value = "";
+    $("#np-darbuotojas").innerHTML = `<option value="">— nesusietas —</option>` +
+      ZMONES.map(z => `<option value="${z.id}">${esc(z.vardas)}</option>`).join("");
+    $("#np-slaptazodis").value = sugalvotiSlaptazodi();
+    $("#np-klaida").textContent = "";
+    $("#np-prisijungimas").textContent = "—";
+    $("#ovl-np").classList.add("on");
+    return;
+  }
+  if (e.target.id === "np-atsaukti" || e.target.id === "ovl-np") { $("#ovl-np").classList.remove("on"); return; }
+  if (e.target.id === "sl-atsaukti" || e.target.id === "ovl-sl") { $("#ovl-sl").classList.remove("on"); return; }
+  if (e.target.id === "np-generuoti") { $("#np-slaptazodis").value = sugalvotiSlaptazodi(); return; }
+  if (e.target.id === "sl-generuoti") { $("#sl-slaptazodis").value = sugalvotiSlaptazodi(); return; }
+
+  if (e.target.id === "np-irasyti") {
+    const pilnas = $("#np-vardas").value.trim();
+    const sl = $("#np-slaptazodis").value.trim();
+    if (!pilnas || sl.length < 6) {
+      $("#np-klaida").textContent = "Reikia vardo, pavardės ir bent 6 ženklų slaptažodžio"; return;
+    }
+    const r = await Naudotojai.sukurti({
+      pilnasVardas: pilnas,
+      darbuotojas: $("#np-darbuotojas").value || null,
+      role: $("#np-role").value,
+      slaptazodis: sl
+    });
+    if (r && r.klaida) { $("#np-klaida").textContent = r.klaida; return; }
+    $("#ovl-np").classList.remove("on");
+    toast(`Sukurta paskyra ${prisijungimoVardas(pilnas)}`);
+    piesti();
+    return;
+  }
+
+  if (e.target.id === "sl-irasyti") {
+    const sl = $("#sl-slaptazodis").value.trim();
+    if (sl.length < 6) { $("#sl-klaida").textContent = "Bent 6 ženklai"; return; }
+    const r = await Naudotojai.keistiSlaptazodi(naudotojasRedaguojamas, sl);
+    if (r && r.klaida) { $("#sl-klaida").textContent = r.klaida; return; }
+    $("#ovl-sl").classList.remove("on");
+    toast(`Naujas slaptažodis naudotojui ${naudotojasRedaguojamas.vardas}`);
+    return;
+  }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.id === "np-vardas")
+    $("#np-prisijungimas").textContent = e.target.value.trim()
+      ? prisijungimoVardas(e.target.value) : "—";
+});
+
+/* ---------- paleidimas ---------- */
+(async function start() {
+  temaPradzia();
+  const l = $("#live");
+  l.innerHTML = LIVE
+    ? `<span class="dot"></span>Realus laikas`
+    : `<span class="dot demo"></span>Demonstracinis režimas`;
+  await Duomenys.start(z => { if (Seansas.as) { piesti(); toast(z); } });
+  const yra = await Seansas.atkurti();
+  if (yra) paleistiPrograma(); else rodytiPrisijungima();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+})();

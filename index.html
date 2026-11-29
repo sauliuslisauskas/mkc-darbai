@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="lt" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MKC darbai</title>
+<meta name="theme-color" content="#0f1419">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MKC darbai">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="zenklas.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="prisijungimas">
+  <form class="pj-kortele" onsubmit="return false">
+    <div class="brand didelis">
+      <img class="mark" src="zenklas.svg" alt="" width="64" height="64">
+      <span>MKC darbai<small>Marijampolės kultūros centras</small></span>
+    </div>
+    <p class="place" style="text-align:center;margin:10px 0 20px">Ūkio ir renginių darbų sąrašas</p>
+    <div class="f">
+      <label for="pj-vardas">Prisijungimo vardas</label>
+      <input class="inp" id="pj-vardas" autocomplete="username" placeholder="vardas.pavarde" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="f">
+      <label for="pj-slaptazodis">Slaptažodis</label>
+      <input class="inp" id="pj-slaptazodis" type="password" autocomplete="current-password">
+    </div>
+    <p class="pj-klaida" id="pj-klaida"></p>
+    <button class="btn" id="pj-mygtukas" style="width:100%;justify-content:center">Prisijungti</button>
+    <p class="place" style="margin-top:14px;text-align:center">
+      Slaptažodį sukuria ir keičia administratorius.
+    </p>
+    <div class="pj-demo" id="pj-demo">
+      <b>Demonstracinis režimas.</b> Administratorius: <code>saulius.lisauskas</code> / <code>admin</code>.
+      Darbuotojai, pvz. <code>arturas.matukynas</code> / <code>demo</code>.
+    </div>
+  </form>
+</div>
+
+<div id="programa" style="display:none">
+<header class="top">
+  <div class="brand">
+    <img class="mark" src="zenklas.svg" alt="" width="28" height="28">
+    <span>MKC darbai<small>Marijampolės kultūros centras</small></span>
+  </div>
+  <span class="sp"></span>
+  <div class="kas-prisijunges" id="kas-prisijunges"></div>
+  <span class="live" id="live"></span>
+  <button class="iconbtn" id="naudotojai-mygtukas" title="Darbuotojų paskyros" style="display:none">👤</button>
+  <button class="iconbtn" id="tema" title="Šviesi / tamsi">◐</button>
+  <button class="iconbtn" id="atsijungti" title="Atsijungti">⏻</button>
+</header>
+
+<main class="wrap">
+  <div class="install" id="install">
+    <span>📲</span>
+    <span class="sp">Šią programėlę gali įsidiegti į telefoną</span>
+    <button class="btn" id="install-btn">Įdiegti</button>
+    <button class="iconbtn" id="install-x">✕</button>
+  </div>
+
+  <div id="turinys"></div>
+</main>
+
+<button class="fab" id="fab" title="Naujas darbas">+</button>
+
+<div class="ovl" id="ovl">
+  <form class="modal" id="forma">
+    <h3>Naujas darbas</h3>
+    <div class="f">
+      <label for="n-uzduotis">Ką reikia padaryti</label>
+      <textarea class="inp" id="n-uzduotis" rows="3" placeholder="pvz. Scenoje pastatyti 40 kėdžių"></textarea>
+    </div>
+    <div class="row2">
+      <div class="f"><label for="n-data">Data (privaloma)</label><input class="inp" type="date" id="n-data" required></div>
+      <div class="f"><label for="n-laikas">Laikas</label><input class="inp" type="time" id="n-laikas"></div>
+    </div>
+    <div class="laisva-ispejimas" id="n-ispejimas"></div>
+    <div class="row2">
+      <div class="f"><label for="n-vieta">Vieta</label><input class="inp" id="n-vieta" placeholder="Didžioji salė"></div>
+      <div class="f"><label for="n-renginys">Renginys</label><input class="inp" id="n-renginys" placeholder="Chorų džiazas"></div>
+    </div>
+    <div class="f">
+      <label>Atsakingi (galima pažymėti kelis)</label>
+      <div id="n-atsakingas"></div>
+    </div>
+    <div class="f">
+      <label for="n-pastaba">Pastaba (kontaktai, sąlygos)</label>
+      <input class="inp" id="n-pastaba" placeholder="Technikai atvyksta 12.30, repeticija 16.30">
+    </div>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="atsaukti">Atšaukti</button>
+      <button type="submit" class="btn">Įrašyti</button>
+    </div>
+  </form>
+</div>
+
+<div class="ovl" id="ovl-pr">
+  <div class="modal">
+    <h3>Kas atlieka šį darbą</h3>
+    <p class="place" id="pr-uzduotis" style="margin-bottom:14px"></p>
+    <div id="pr-sarasas"></div>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="pr-atsaukti">Atšaukti</button>
+      <button type="button" class="btn" id="pr-irasyti">Įrašyti</button>
+    </div>
+  </div>
+</div>
+
+<div class="ovl" id="ovl-pk">
+  <div class="modal">
+    <h3>Perkelti darbą</h3>
+    <p class="place" id="pk-uzduotis" style="margin-bottom:14px"></p>
+    <div class="row2">
+      <div class="f"><label for="pk-data">Nauja data (privaloma)</label><input class="inp" type="date" id="pk-data" required></div>
+      <div class="f"><label for="pk-laikas">Laikas</label><input class="inp" type="time" id="pk-laikas"></div>
+    </div>
+    <div class="laisva-ispejimas" id="pk-ispejimas"></div>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="pk-atsaukti">Atšaukti</button>
+      <button type="button" class="btn" id="pk-irasyti">Perkelti</button>
+    </div>
+  </div>
+</div>
+
+<div class="ovl" id="ovl-tr">
+  <div class="modal">
+    <h3>Ištrinti darbą?</h3>
+    <p class="place" id="tr-uzduotis" style="margin-bottom:6px"></p>
+    <p class="place">Darbas pašalinamas visiems ir nebeatkuriamas. Jei darbas tiesiog neaktualus, geriau būsena „Nukelta“.</p>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="tr-atsaukti">Atšaukti</button>
+      <button type="button" class="btn pavojus" id="tr-trinti">Ištrinti</button>
+    </div>
+  </div>
+</div>
+
+<div class="ovl" id="ovl-np">
+  <div class="modal">
+    <h3>Nauja darbuotojo paskyra</h3>
+    <div class="f">
+      <label for="np-vardas">Vardas ir pavardė</label>
+      <input class="inp" id="np-vardas" placeholder="Artūras Matukynas">
+    </div>
+    <p class="place" style="margin:-4px 0 11px">
+      Prisijungimo vardas: <b id="np-prisijungimas">—</b>
+    </p>
+    <div class="f">
+      <label for="np-darbuotojas">Kuris ūkio darbuotojas</label>
+      <select class="inp" id="np-darbuotojas"></select>
+    </div>
+    <div class="f">
+      <label for="np-role">Teisės</label>
+      <select class="inp" id="np-role">
+        <option value="darbuotojas">Darbuotojas — tik savo darbų žymėjimas</option>
+        <option value="administratorius">Administratorius — visos teisės</option>
+      </select>
+    </div>
+    <div class="f">
+      <label for="np-slaptazodis">Pradinis slaptažodis</label>
+      <div style="display:flex;gap:8px">
+        <input class="inp" id="np-slaptazodis">
+        <button type="button" class="btn ghost" id="np-generuoti">Sugalvoti</button>
+      </div>
+    </div>
+    <p class="pj-klaida" id="np-klaida"></p>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="np-atsaukti">Atšaukti</button>
+      <button type="button" class="btn" id="np-irasyti">Sukurti</button>
+    </div>
+  </div>
+</div>
+
+<div class="ovl" id="ovl-sl">
+  <div class="modal">
+    <h3>Keisti slaptažodį</h3>
+    <p class="place" style="margin-bottom:14px">Naudotojas: <b id="sl-vardas"></b></p>
+    <div class="f">
+      <label for="sl-slaptazodis">Naujas slaptažodis</label>
+      <div style="display:flex;gap:8px">
+        <input class="inp" id="sl-slaptazodis">
+        <button type="button" class="btn ghost" id="sl-generuoti">Sugalvoti</button>
+      </div>
+    </div>
+    <p class="place">Slaptažodį darbuotojui perduok pats — programėlė jo niekam nesiunčia.</p>
+    <p class="pj-klaida" id="sl-klaida"></p>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="sl-atsaukti">Atšaukti</button>
+      <button type="button" class="btn" id="sl-irasyti">Įrašyti</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+</div>
+
+<script src="config.js"></script>
+<script src="prisijungimas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -342,7 +342,9 @@ function dienuMygtukai() {
   for (let i = -1; i < S.dienos; i++) {
     const d = pridetiDienas(TODAY, i);
     const dt = new Date(d + "T12:00:00");
-    const kiek = Duomenys.uzduotys.filter(u => u.data === d && u.busena !== "atlikta").length;
+    const kiek = Duomenys.uzduotys.filter(u =>
+      u.data === d && u.busena !== "atlikta" &&
+      (Seansas.adminas() || atsak(u).includes(S.role))).length;
     const l = laisva(d);
     const zyme = kiek ? kiek + " d." : (l && l.svente ? esc(l.pavadinimas.split(" ")[0]) : "&nbsp;");
     h += `<button class="day${d === TODAY ? " today" : ""}${l ? " off" : ""}" data-diena="${d}"
@@ -421,25 +423,27 @@ function koordinatoriausVaizdas() {
 
 function darbuotojoVaizdas() {
   const mano = Duomenys.uzduotys.filter(u => atsak(u).includes(S.role));
-  const siandien = mano.filter(u => u.data === TODAY && u.busena !== "atlikta");
-  const rytoj    = mano.filter(u => u.data === pridetiDienas(TODAY, 1) && u.busena !== "atlikta");
-  const veliau   = mano.filter(u => u.data > pridetiDienas(TODAY, 1) && u.busena !== "atlikta");
-  const pavėlavę = mano.filter(u => veluoja(u));
-  const atlikti  = mano.filter(u => u.busena === "atlikta");
-  const z = zmogus(S.role);
+  const dienos   = mano.filter(u => u.data === S.diena &&
+                     (S.rodytiAtliktus || u.busena !== "atlikta"));
+  const pavėlavę = mano.filter(u => veluoja(u) && u.data !== S.diena);
 
   return `
-    <div class="bar"><h2>${esc(z ? z.vardas : "Mano darbai")}</h2>
+    ${dienuJuosta()}
+    <div class="bar">
+      <h2>${ilgaData(S.diena)}
+        ${laisva(S.diena)
+          ? `<span class="laisva">${esc(laisva(S.diena).svente
+              ? laisva(S.diena).pavadinimas : "laisva diena")}</span>` : ""}
+      </h2>
       <span class="sp"></span>
-      <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Atlikti darbai"}</button>
+      <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
     </div>
-    ${grupe("Pavėluoti", pavėlavę, "darbuotojas", true)}
-    ${grupe("Šiandien", siandien, "darbuotojas")}
-    ${grupe("Rytoj", rytoj, "darbuotojas")}
-    ${grupe("Vėliau", veliau, "darbuotojas")}
-    ${S.rodytiAtliktus ? grupe("Atlikti", atlikti, "darbuotojas") : ""}
-    ${!siandien.length && !rytoj.length && !veliau.length && !pavėlavę.length
-      ? `<div class="empty"><div class="big">✓</div>Šiuo metu tau priskirtų darbų nėra</div>` : ""}
+    ${pavėlavę.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
+        <span>⚠</span><span class="sp">Turi <b>${pavėlavę.length}</b> neatliktus darbus iš praėjusių dienų</span>
+      </div>
+      ${grupe("Pavėluoti", pavėlavę, "darbuotojas", true)}` : ""}
+    ${grupe(S.diena === TODAY ? "Šiandien" : "Tą dieną", dienos, "darbuotojas")}
+    ${!dienos.length ? `<div class="empty"><div class="big">✓</div>Šią dieną tau priskirtų darbų nėra</div>` : ""}
   `;
 }
 
@@ -449,7 +453,7 @@ function piesti() {
   $("#turinys").innerHTML = admin ? koordinatoriausVaizdas() : darbuotojoVaizdas();
   $("#fab").style.display = admin ? "grid" : "none";
   $("#naudotojai-mygtukas").style.display = admin ? "grid" : "none";
-  if (admin) tvarkytiJuosta(false);
+  tvarkytiJuosta(false);
 }
 
 /* ---------- darbuotojų paskyros (tik administratoriui) ---------- */

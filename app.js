@@ -598,6 +598,7 @@ document.addEventListener("click", async e => {
 });
 
 document.addEventListener("change", async e => {
+  const _id = e.target.id || "";
   if (e.target.matches('.pchk input')) { e.target.closest('.pchk').classList.toggle('on', e.target.checked); }
   if (_id === "pk-data") {
     const l = laisva(e.target.value);
@@ -970,6 +971,7 @@ document.addEventListener("click", async e => {
 });
 
 document.addEventListener("input", e => {
+  const _id = e.target.id || "";
   if (_id === "np-vardas")
     $("#np-prisijungimas").textContent = e.target.value.trim()
       ? prisijungimoVardas(e.target.value) : "—";

@@ -17,7 +17,8 @@ const BUSENOS = {
   nukelta:   "Nukelta"
 };
 
-let ZMONES = [
+const ZMONES = [
+  { id: "lisauskas",   vardas: "Saulius Lisauskas" },
   { id: "matukynas",   vardas: "Artūras Matukynas" },
   { id: "murauskas",   vardas: "Virginijus Murauskas" },
   { id: "kacinauskas", vardas: "Artūras Kačinauskas" },
@@ -169,7 +170,6 @@ const Duomenys = {
     if (LIVE) {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
       this.sb = createClient(CFG.url, CFG.anonKey);
-      await this.darbuotojai();
       await this.perkrauti();
       this.sb.channel("uzduotys-live")
         .on("postgres_changes", { event: "*", schema: "public", table: "uzduotys" }, p => {
@@ -191,14 +191,6 @@ const Duomenys = {
         };
       } catch (e) {}
     }
-  },
-
-  /* darbuotojų sąrašas imamas iš duomenų bazės, ne iš kodo */
-  async darbuotojai() {
-    const { data } = await this.sb.from("darbuotojai")
-      .select("id, vardas, aktyvus").order("vardas");
-    if (data && data.length)
-      ZMONES = data.filter(d => d.aktyvus !== false).map(d => ({ id: d.id, vardas: d.vardas }));
   },
 
   async perkrauti() {

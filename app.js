@@ -968,8 +968,8 @@ document.addEventListener("input", e => {
   temaPradzia();
   const l = $("#live");
   l.innerHTML = LIVE
-    ? `<span class="dot"></span>Realus laikas`
-    : `<span class="dot demo"></span>Demonstracinis režimas`;
+    ? `<span class="dot" title="Realus laikas"></span><span class="live-txt">Realus laikas</span>`
+    : `<span class="dot demo" title="Demonstracinis režimas"></span><span class="live-txt">Demonstracinis režimas</span>`;
   await Duomenys.start(z => { if (Seansas.as) { piesti(); toast(z); } });
   const yra = await Seansas.atkurti();
   if (yra) paleistiPrograma(); else rodytiPrisijungima();

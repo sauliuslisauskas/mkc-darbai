@@ -273,3 +273,19 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
   background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.35);border-radius:10px;
   padding:11px 13px;font-size:16px;font-weight:700;color:#fff
 }
+
+/* ---------- siauras ekranas: viršutinė juosta ---------- */
+@media(max-width:700px){
+  .top{gap:7px;padding:9px 11px;padding-top:calc(9px + env(safe-area-inset-top))}
+  .brand{font-size:15px;gap:7px}
+  .brand .mark{width:25px;height:25px}
+  .live-txt{display:none}
+  .live{margin:0 1px}
+  .kas-prisijunges .pj-role{display:none}
+  .kas-prisijunges{gap:0}
+  .iconbtn{width:31px;height:31px;font-size:14px}
+}
+@media(max-width:380px){
+  .brand span:not(.mark){display:none}
+  .iconbtn{width:29px;height:29px}
+}

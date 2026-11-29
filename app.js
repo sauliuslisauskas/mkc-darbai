@@ -548,6 +548,8 @@ function toast(txt) {
    ĮVYKIAI
    ===================================================================== */
 document.addEventListener("click", async e => {
+  const _b = e.target.closest("button");
+  const _id = _b ? _b.id : (e.target.id || "");
   const d = e.target.closest("[data-diena]");
   if (d) { S.diena = d.dataset.diena; piesti(); tvarkytiJuosta(true); return; }
 
@@ -579,16 +581,16 @@ document.addEventListener("click", async e => {
     piesti(); return;
   }
 
-  if (e.target.id === "f-atlikti") { S.rodytiAtliktus = !S.rodytiAtliktus; piesti(); return; }
-  if (e.target.id === "tema") { temaKeisti(); return; }
-  if (e.target.id === "fab") { atidarytiForma(); return; }
-  if (e.target.id === "atsaukti" || e.target.id === "ovl") { $("#ovl").classList.remove("on"); return; }
-  if (e.target.id === "pr-atsaukti" || e.target.id === "ovl-pr") { $("#ovl-pr").classList.remove("on"); return; }
-  if (e.target.id === "pr-irasyti") { await issaugotiPriskyrima(); return; }
-  if (e.target.id === "pk-atsaukti" || e.target.id === "ovl-pk") { $("#ovl-pk").classList.remove("on"); return; }
-  if (e.target.id === "pk-irasyti") { await issaugotiPerkelima(); return; }
-  if (e.target.id === "tr-atsaukti" || e.target.id === "ovl-tr") { $("#ovl-tr").classList.remove("on"); return; }
-  if (e.target.id === "tr-trinti") {
+  if (_id === "f-atlikti") { S.rodytiAtliktus = !S.rodytiAtliktus; piesti(); return; }
+  if (_id === "tema") { temaKeisti(); return; }
+  if (_id === "fab") { atidarytiForma(); return; }
+  if (_id === "atsaukti" || _id === "ovl") { $("#ovl").classList.remove("on"); return; }
+  if (_id === "pr-atsaukti" || _id === "ovl-pr") { $("#ovl-pr").classList.remove("on"); return; }
+  if (_id === "pr-irasyti") { await issaugotiPriskyrima(); return; }
+  if (_id === "pk-atsaukti" || _id === "ovl-pk") { $("#ovl-pk").classList.remove("on"); return; }
+  if (_id === "pk-irasyti") { await issaugotiPerkelima(); return; }
+  if (_id === "tr-atsaukti" || _id === "ovl-tr") { $("#ovl-tr").classList.remove("on"); return; }
+  if (_id === "tr-trinti") {
     await Duomenys.salinti(trinama);
     $("#ovl-tr").classList.remove("on");
     piesti(); return;
@@ -597,21 +599,21 @@ document.addEventListener("click", async e => {
 
 document.addEventListener("change", async e => {
   if (e.target.matches('.pchk input')) { e.target.closest('.pchk').classList.toggle('on', e.target.checked); }
-  if (e.target.id === "pk-data") {
+  if (_id === "pk-data") {
     const l = laisva(e.target.value);
     $("#pk-ispejimas").innerHTML = l
       ? `Dėmesio: ${esc(l.svente ? l.pavadinimas + " — valstybės šventė" : "sekmadienis arba pirmadienis, komandos laisva diena")}`
       : "";
     return;
   }
-  if (e.target.id === "n-data") {
+  if (_id === "n-data") {
     const l = laisva(e.target.value);
     $("#n-ispejimas").innerHTML = l
       ? `Dėmesio: ${esc(l.svente ? l.pavadinimas + " — valstybės šventė" : "sekmadienis arba pirmadienis, komandos laisva diena")}`
       : "";
     return;
   }
-  if (e.target.id === "f-atsakingas") { S.filtras = e.target.value; piesti(); return; }
+  if (_id === "f-atsakingas") { S.filtras = e.target.value; piesti(); return; }
 
   const v = e.target.closest("[data-veiksmas]");
   if (v && v.tagName === "SELECT") {
@@ -743,10 +745,12 @@ window.addEventListener("beforeinstallprompt", e => {
   $("#install").classList.add("on");
 });
 document.addEventListener("click", async e => {
-  if (e.target.id === "install-btn" && diegimas) {
+  const _b = e.target.closest("button");
+  const _id = _b ? _b.id : (e.target.id || "");
+  if (_id === "install-btn" && diegimas) {
     diegimas.prompt(); diegimas = null; $("#install").classList.remove("on");
   }
-  if (e.target.id === "install-x") $("#install").classList.remove("on");
+  if (_id === "install-x") $("#install").classList.remove("on");
 });
 
 /* ---------- pranešimai į telefoną ---------- */
@@ -856,11 +860,13 @@ function paleistiPrograma() {
 }
 
 document.addEventListener("click", async e => {
-  if (e.target.id === "pj-mygtukas") { await bandytiPrisijungti(); return; }
-  if (e.target.id === "atsijungti") { await Seansas.atsijungti(); location.reload(); return; }
-  if (e.target.id === "naudotojai-mygtukas") { S.vaizdas = "naudotojai"; piesti(); return; }
-  if (e.target.id === "pranesimu-mygtukas") {
-    if (e.target.dataset.busena === "ijungta") await Pranesimai.isjungti();
+  const _b = e.target.closest("button");
+  const _id = _b ? _b.id : (e.target.id || "");
+  if (_id === "pj-mygtukas") { await bandytiPrisijungti(); return; }
+  if (_id === "atsijungti") { await Seansas.atsijungti(); location.reload(); return; }
+  if (_id === "naudotojai-mygtukas") { S.vaizdas = "naudotojai"; piesti(); return; }
+  if (_id === "pranesimu-mygtukas") {
+    if (_b && _b.dataset.busena === "ijungta") await Pranesimai.isjungti();
     else await Pranesimai.ijungti();
     return;
   }
@@ -907,7 +913,9 @@ document.addEventListener("keydown", e => {
 let naudotojasRedaguojamas = null;
 
 document.addEventListener("click", async e => {
-  if (e.target.id === "n-paskyra") {
+  const _b = e.target.closest("button");
+  const _id = _b ? _b.id : (e.target.id || "");
+  if (_id === "n-paskyra") {
     $("#np-vardas").value = "";
     $("#np-darbuotojas").innerHTML = `<option value="">— nesusietas —</option>` +
       ZMONES.map(z => `<option value="${z.id}">${esc(z.vardas)}</option>`).join("");
@@ -917,10 +925,10 @@ document.addEventListener("click", async e => {
     $("#ovl-np").classList.add("on");
     return;
   }
-  if (e.target.id === "np-atsaukti" || e.target.id === "ovl-np") { $("#ovl-np").classList.remove("on"); return; }
-  if (e.target.id === "sl-atsaukti" || e.target.id === "ovl-sl") { $("#ovl-sl").classList.remove("on"); return; }
-  if (e.target.id === "nt-atsaukti" || e.target.id === "ovl-nt") { $("#ovl-nt").classList.remove("on"); return; }
-  if (e.target.id === "nt-trinti") {
+  if (_id === "np-atsaukti" || _id === "ovl-np") { $("#ovl-np").classList.remove("on"); return; }
+  if (_id === "sl-atsaukti" || _id === "ovl-sl") { $("#ovl-sl").classList.remove("on"); return; }
+  if (_id === "nt-atsaukti" || _id === "ovl-nt") { $("#ovl-nt").classList.remove("on"); return; }
+  if (_id === "nt-trinti") {
     const r = await Naudotojai.istrinti(naudotojasRedaguojamas);
     $("#ovl-nt").classList.remove("on");
     if (r && r.klaida) toast("Nepavyko ištrinti: " + r.klaida);
@@ -928,10 +936,10 @@ document.addEventListener("click", async e => {
     piesti();
     return;
   }
-  if (e.target.id === "np-generuoti") { $("#np-slaptazodis").value = sugalvotiSlaptazodi(); return; }
-  if (e.target.id === "sl-generuoti") { $("#sl-slaptazodis").value = sugalvotiSlaptazodi(); return; }
+  if (_id === "np-generuoti") { $("#np-slaptazodis").value = sugalvotiSlaptazodi(); return; }
+  if (_id === "sl-generuoti") { $("#sl-slaptazodis").value = sugalvotiSlaptazodi(); return; }
 
-  if (e.target.id === "np-irasyti") {
+  if (_id === "np-irasyti") {
     const pilnas = $("#np-vardas").value.trim();
     const sl = $("#np-slaptazodis").value.trim();
     if (!pilnas || sl.length < 6) {
@@ -950,7 +958,7 @@ document.addEventListener("click", async e => {
     return;
   }
 
-  if (e.target.id === "sl-irasyti") {
+  if (_id === "sl-irasyti") {
     const sl = $("#sl-slaptazodis").value.trim();
     if (sl.length < 6) { $("#sl-klaida").textContent = "Bent 6 ženklai"; return; }
     const r = await Naudotojai.keistiSlaptazodi(naudotojasRedaguojamas, sl);
@@ -962,7 +970,7 @@ document.addEventListener("click", async e => {
 });
 
 document.addEventListener("input", e => {
-  if (e.target.id === "np-vardas")
+  if (_id === "np-vardas")
     $("#np-prisijungimas").textContent = e.target.value.trim()
       ? prisijungimoVardas(e.target.value) : "—";
 });

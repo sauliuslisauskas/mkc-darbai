@@ -498,9 +498,10 @@ async function piestiNaudotojus() {
           <div class="cfoot">
             <span class="sp"></span>
             <button class="act" data-nveiksmas="slaptazodis" data-n="${esc(n.vardas)}">Keisti slaptažodį</button>
-            <button class="act${n.aktyvus ? " del" : ""}" data-nveiksmas="perjungti" data-n="${esc(n.vardas)}">
+            <button class="act" data-nveiksmas="perjungti" data-n="${esc(n.vardas)}">
               ${n.aktyvus ? "Išjungti" : "Įjungti"}
             </button>
+            <button class="act del" data-nveiksmas="trinti" data-n="${esc(n.vardas)}">Ištrinti</button>
           </div>
         </article>`).join("")}
     </div>`;
@@ -851,6 +852,19 @@ document.addEventListener("click", async e => {
       await Naudotojai.perjungti(n);
       piesti();
     }
+    if (nv.dataset.nveiksmas === "trinti") {
+      naudotojasRedaguojamas = n;
+      const neatlikti = n.darbuotojas
+        ? Duomenys.uzduotys.filter(u => atsak(u).includes(n.darbuotojas) && u.busena !== "atlikta")
+        : [];
+      $("#nt-vardas").textContent = n.vardas;
+      $("#nt-kliutis").innerHTML = neatlikti.length
+        ? `Šiam darbuotojui priskirti <b>${neatlikti.length}</b> neatlikti darbai.
+           Pirma perskirk juos kitam — kitaip liktų be šeimininko.`
+        : "";
+      $("#nt-trinti").style.display = neatlikti.length ? "none" : "inline-flex";
+      $("#ovl-nt").classList.add("on");
+    }
   }
 });
 
@@ -874,6 +888,15 @@ document.addEventListener("click", async e => {
   }
   if (e.target.id === "np-atsaukti" || e.target.id === "ovl-np") { $("#ovl-np").classList.remove("on"); return; }
   if (e.target.id === "sl-atsaukti" || e.target.id === "ovl-sl") { $("#ovl-sl").classList.remove("on"); return; }
+  if (e.target.id === "nt-atsaukti" || e.target.id === "ovl-nt") { $("#ovl-nt").classList.remove("on"); return; }
+  if (e.target.id === "nt-trinti") {
+    const r = await Naudotojai.istrinti(naudotojasRedaguojamas);
+    $("#ovl-nt").classList.remove("on");
+    if (r && r.klaida) toast("Nepavyko ištrinti: " + r.klaida);
+    else toast(`Paskyra ${naudotojasRedaguojamas.vardas} ištrinta`);
+    piesti();
+    return;
+  }
   if (e.target.id === "np-generuoti") { $("#np-slaptazodis").value = sugalvotiSlaptazodi(); return; }
   if (e.target.id === "sl-generuoti") { $("#sl-slaptazodis").value = sugalvotiSlaptazodi(); return; }
 

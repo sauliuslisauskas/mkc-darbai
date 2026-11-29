@@ -159,6 +159,14 @@ const Naudotojai = {
     return await this.funkcija("keisti_slaptazodi", { id: n.id, slaptazodis });
   },
 
+  async istrinti(n) {
+    if (!LIVE) {
+      DemoNaudotojai.irasyti(DemoNaudotojai.visi().filter(x => x.vardas !== n.vardas));
+      return {};
+    }
+    return await this.funkcija("trinti", { id: n.id });
+  },
+
   async perjungti(n) {
     if (!LIVE) { DemoNaudotojai.keisti(n.vardas, { aktyvus: !n.aktyvus }); return {}; }
     return await this.funkcija("aktyvumas", { id: n.id, aktyvus: !n.aktyvus });

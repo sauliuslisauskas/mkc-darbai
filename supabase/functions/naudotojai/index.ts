@@ -94,5 +94,13 @@ Deno.serve(async (req) => {
     return error ? atsakymas({ klaida: error.message }, 400) : atsakymas({ gerai: true });
   }
 
+  if (veiksmas === "trinti") {
+    if (!id) return atsakymas({ klaida: "Nenurodytas naudotojas" }, 400);
+    // prenumeratos ir profilis dingsta kartu su naudotoju (on delete cascade)
+    await admin.from("pranesimu_prenumeratos").delete().eq("naudotojas", id);
+    const { error } = await admin.auth.admin.deleteUser(id);
+    return error ? atsakymas({ klaida: error.message }, 400) : atsakymas({ gerai: true });
+  }
+
   return atsakymas({ klaida: "Nežinomas veiksmas" }, 400);
 });

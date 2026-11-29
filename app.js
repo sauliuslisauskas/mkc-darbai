@@ -610,7 +610,8 @@ function zmoniuVarneles(pazymeti, vardas) {
   return `<div class="people">` + ZMONES.map(p => `
     <label class="pchk${pazymeti.includes(p.id) ? " on" : ""}">
       <input type="checkbox" name="${vardas}" value="${p.id}"${pazymeti.includes(p.id) ? " checked" : ""}>
-      <span class="av">${inicialai(p.vardas)}</span>${esc(p.vardas)}
+      <span class="av">${inicialai(p.vardas)}</span>
+      <span class="pv">${esc(p.vardas)}</span>
     </label>`).join("") + `</div>`;
 }
 

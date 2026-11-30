@@ -171,12 +171,16 @@ const Naudotojai = {
       DemoNaudotojai.irasyti(DemoNaudotojai.visi().filter(x => x.vardas !== n.vardas));
       return {};
     }
-    return await this.funkcija("trinti", { id: n.id });
+    const r = await this.funkcija("trinti", { id: n.id });
+    if (!r || !r.klaida) await Duomenys.darbuotojai();
+    return r;
   },
 
   async perjungti(n) {
     if (!LIVE) { DemoNaudotojai.keisti(n.vardas, { aktyvus: !n.aktyvus }); return {}; }
-    return await this.funkcija("aktyvumas", { id: n.id, aktyvus: !n.aktyvus });
+    const r = await this.funkcija("aktyvumas", { id: n.id, aktyvus: !n.aktyvus });
+    if (!r || !r.klaida) await Duomenys.darbuotojai();
+    return r;
   }
 };
 

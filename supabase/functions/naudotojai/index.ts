@@ -104,10 +104,24 @@ Deno.serve(async (req) => {
 
   if (veiksmas === "trinti") {
     if (!id) return atsakymas({ klaida: "Nenurodytas naudotojas" }, 400);
-    // prenumeratos ir profilis dingsta kartu su naudotoju (on delete cascade)
+
+    // kuris darbuotojas susietas su paskyra (profilis dingsta kartu su naudotoju)
+    const { data: prof } = await admin.from("profiliai")
+      .select("darbuotojas").eq("id", id).single();
+
     await admin.from("pranesimu_prenumeratos").delete().eq("naudotojas", id);
     const { error } = await admin.auth.admin.deleteUser(id);
-    return error ? atsakymas({ klaida: error.message }, 400) : atsakymas({ gerai: true });
+    if (error) return atsakymas({ klaida: error.message }, 400);
+
+    if (prof?.darbuotojas) {
+      // jei žmogus niekur neminimas — šalinamas visai; jei turi darbų istoriją — tik išjungiamas
+      const { count } = await admin.from("uzduotys")
+        .select("id", { count: "exact", head: true })
+        .contains("atsakingi", [prof.darbuotojas]);
+      if (!count) await admin.from("darbuotojai").delete().eq("id", prof.darbuotojas);
+      else await admin.from("darbuotojai").update({ aktyvus: false }).eq("id", prof.darbuotojas);
+    }
+    return atsakymas({ gerai: true });
   }
 
   return atsakymas({ klaida: "Nežinomas veiksmas" }, 400);

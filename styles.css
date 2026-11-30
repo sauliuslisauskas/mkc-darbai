@@ -294,3 +294,7 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
   .iconbtn svg{width:20px;height:20px}
   .top{gap:5px;padding-left:9px;padding-right:9px}
 }
+
+/* greitas perkėlimas */
+.greiti{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
+.greiti .act{font-size:13px}

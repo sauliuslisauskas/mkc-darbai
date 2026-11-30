@@ -294,6 +294,7 @@ function kortele(u, kaip) {
         ${Object.entries(BUSENOS).map(([k, v]) =>
           `<option value="${k}"${k === u.busena ? " selected" : ""}>${v}</option>`).join("")}
       </select>
+      <button class="act" data-veiksmas="perkelti" data-id="${u.id}" title="Perkelti į kitą dieną">Perkelti</button>
       <button class="act" data-veiksmas="redaguoti" data-id="${u.id}" title="Redaguoti darbą">Redaguoti</button>
       <button class="act del" data-veiksmas="trinti" data-id="${u.id}" title="Ištrinti">Ištrinti</button>`;
   }
@@ -589,6 +590,15 @@ document.addEventListener("click", async e => {
   if (_id === "pr-atsaukti" || _id === "ovl-pr") { $("#ovl-pr").classList.remove("on"); return; }
   if (_id === "pr-irasyti") { await issaugotiPriskyrima(); return; }
   if (_id === "pk-atsaukti" || _id === "ovl-pk") { $("#ovl-pk").classList.remove("on"); return; }
+  const pk = e.target.closest("[data-pk]");
+  if (pk) {
+    $("#pk-data").value = pk.dataset.pk;
+    const l = laisva(pk.dataset.pk);
+    $("#pk-ispejimas").innerHTML = l
+      ? `Dėmesio: ${esc(l.svente ? l.pavadinimas + " — valstybės šventė" : "sekmadienis arba pirmadienis, komandos laisva diena")}`
+      : "";
+    return;
+  }
   if (_id === "pk-irasyti") { await issaugotiPerkelima(); return; }
   if (_id === "tr-atsaukti" || _id === "ovl-tr") { $("#ovl-tr").classList.remove("on"); return; }
   if (_id === "tr-trinti") {
@@ -668,13 +678,24 @@ async function issaugotiPriskyrima() {
 
 /* ---------- perkėlimas į kitą dieną ---------- */
 let perkeliama = null;
+/* artimiausia diena, kuri nėra laisvadienis ar šventė */
+function kitaDarboDiena(nuo) {
+  let d = pridetiDienas(nuo, 1);
+  for (let i = 0; i < 30 && laisva(d); i++) d = pridetiDienas(d, 1);
+  return d;
+}
+
 function atidarytiPerkelima(id) {
   perkeliama = id;
   const u = Duomenys.uzduotys.find(x => x.id === id);
   $("#pk-uzduotis").textContent = u.uzduotis;
   $("#pk-data").value = u.data || "";
-  $("#pk-laikas").value = u.laikas || "";
+  $("#pk-laikas").value = u.laikas ? String(u.laikas).slice(0, 5) : "";
   $("#pk-ispejimas").innerHTML = "";
+  $("#pk-greiti").innerHTML = `
+    <button type="button" class="act" data-pk="${pridetiDienas(u.data || TODAY, 1)}">Rytoj</button>
+    <button type="button" class="act" data-pk="${kitaDarboDiena(u.data || TODAY)}">Kitą darbo dieną</button>
+    <button type="button" class="act" data-pk="${pridetiDienas(u.data || TODAY, 7)}">Po savaitės</button>`;
   $("#ovl-pk").classList.add("on");
 }
 async function issaugotiPerkelima() {

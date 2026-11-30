@@ -171,14 +171,7 @@ const Duomenys = {
     if (LIVE) {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
       this.sb = createClient(CFG.url, CFG.anonKey);
-      await this.darbuotojai();
-      await this.perkrauti();
-      this.sb.channel("uzduotys-live")
-        .on("postgres_changes", { event: "*", schema: "public", table: "uzduotys" }, p => {
-          this.pritaikyti(p);
-          onChange(this.zinute(p));
-        })
-        .subscribe();
+      // duomenys kraunami tik prisijungus — be prisijungimo teisės jų neduoda
     } else {
       try {
         const saved = localStorage.getItem("mkc-darbai");
@@ -193,6 +186,20 @@ const Duomenys = {
         };
       } catch (e) {}
     }
+  },
+
+  /* iškviečiama po sėkmingo prisijungimo */
+  async pradetiLive() {
+    if (!LIVE || this.gyvai) return;
+    this.gyvai = true;
+    await this.darbuotojai();
+    await this.perkrauti();
+    this.sb.channel("uzduotys-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "uzduotys" }, p => {
+        this.pritaikyti(p);
+        this.onChange(this.zinute(p));
+      })
+      .subscribe();
   },
 
   /* darbuotojų sąrašas = paskyrų savininkai */
@@ -997,10 +1004,11 @@ async function bandytiPrisijungti() {
   const klaida = await Seansas.prisijungti(v, sl);
   $("#pj-mygtukas").disabled = false;
   if (klaida) { $("#pj-klaida").textContent = klaida; return; }
-  paleistiPrograma();
+  await paleistiPrograma();
 }
 
-function paleistiPrograma() {
+async function paleistiPrograma() {
+  await Duomenys.pradetiLive();
   $("#prisijungimas").style.display = "none";
   $("#programa").style.display = "block";
   S.role = Seansas.adminas() ? "koordinatorius" : Seansas.as.darbuotojas;
@@ -1136,7 +1144,7 @@ document.addEventListener("input", e => {
     : `<span class="dot demo" title="Demonstracinis režimas"></span><span class="live-txt">Demonstracinis režimas</span>`;
   await Duomenys.start(z => { if (Seansas.as) { piesti(); toast(z); } });
   const yra = await Seansas.atkurti();
-  if (yra) paleistiPrograma(); else rodytiPrisijungima();
+  if (yra) await paleistiPrograma(); else rodytiPrisijungima();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("./sw.js").catch(() => {});

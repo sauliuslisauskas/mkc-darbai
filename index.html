@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="zenklas.svg" type="image/svg+xml">
 <link rel="alternate icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=20261130o">
+<link rel="stylesheet" href="styles.css?v=20261130p">
 </head>
 <body>
 
@@ -213,12 +213,35 @@
   </div>
 </div>
 
+<div class="ovl" id="ovl-bud">
+  <div class="modal">
+    <h3 id="bud-antraste">Naujas budėjimas</h3>
+    <div class="row2">
+      <div class="f"><label for="bud-data">Data</label><input class="inp" type="date" id="bud-data"></div>
+      <div class="f"><label for="bud-laikas">Renginio pradžia</label><input class="inp" type="time" id="bud-laikas"></div>
+    </div>
+    <div class="f">
+      <label for="bud-renginys">Renginys</label>
+      <input class="inp" id="bud-renginys" placeholder="Chorų džiazas">
+    </div>
+    <div class="f">
+      <label>Kas budi (galima pažymėti kelis)</label>
+      <div id="bud-kas"></div>
+    </div>
+    <p class="laisva-ispejimas" id="bud-ispejimas"></p>
+    <div class="mfoot">
+      <button type="button" class="btn ghost" id="bud-atsaukti">Atšaukti</button>
+      <button type="button" class="btn" id="bud-irasyti">Įrašyti</button>
+    </div>
+  </div>
+</div>
+
 <div class="toasts" id="toasts"></div>
 
 </div>
 
-<script src="config.js?v=20261130o"></script>
-<script src="prisijungimas.js?v=20261130o"></script>
-<script src="app.js?v=20261130o"></script>
+<script src="config.js?v=20261130p"></script>
+<script src="prisijungimas.js?v=20261130p"></script>
+<script src="app.js?v=20261130p"></script>
 </body>
 </html>

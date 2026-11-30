@@ -116,6 +116,8 @@ function laisva(isoStr) {
 const zmogus = id => ZMONES.find(z => z.id === id);
 /* atsakingų sąrašas; senas vieno asmens laukas irgi suprantamas */
 const atsak = u => Array.isArray(u.atsakingi) ? u.atsakingi : (u.atsakingas ? [u.atsakingas] : []);
+const yraBudejimas = u => (u.tipas || "darbas") === "budejimas";
+const yraDarbas = u => !yraBudejimas(u);
 const pavarde = id => { const z = zmogus(id); return z ? (z.vardas.split(" ")[1] || z.vardas) : ""; };
 const inicialai = v => v ? v.split(" ").map(x => x[0]).join("").slice(0, 2).toUpperCase() : "?";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
@@ -332,11 +334,30 @@ function kortele(u, kaip) {
 
 /* tos dienos budėjimai — raudona kortelė po visų darbų */
 function budejimuKortele(diena) {
-  const b = Duomenys.uzduotys
-    .filter(u => u.data === diena && u.budejimas && u.budejimas.trim())
-    .map(u => u.budejimas.trim());
-  const unikalūs = [...new Set(b)];
-  if (!unikalūs.length) return "";
+  const admin = Seansas.adminas();
+  const irasai = Duomenys.uzduotys.filter(u => yraBudejimas(u) && u.data === diena)
+    .sort((a, b) => String(a.laikas || "").localeCompare(String(b.laikas || "")));
+  // seni budėjimai, įrašyti prie darbo
+  const seni = [...new Set(Duomenys.uzduotys
+    .filter(u => yraDarbas(u) && u.data === diena && u.budejimas && u.budejimas.trim())
+    .map(u => u.budejimas.trim()))];
+
+  if (!irasai.length && !seni.length) return "";
+
+  const eilute = (laikas, tekstas, kas, id) => `
+    <div class="budejimo-eilute">
+      <div class="be-tekstas">
+        ${laikas ? `<b>${String(laikas).slice(0,5)}</b> ` : ""}${esc(tekstas)}
+        ${kas && kas.length
+          ? `<div class="be-kas">Budi: ${kas.map(x => esc(pavarde(x) || x)).join(", ")}</div>`
+          : `<div class="be-kas be-nera">Budintis nepaskirtas</div>`}
+      </div>
+      ${admin && id ? `<div class="be-veiksmai">
+        <button class="act" data-bveiksmas="redaguoti" data-id="${id}">Keisti</button>
+        <button class="act del" data-bveiksmas="trinti" data-id="${id}">Ištrinti</button>
+      </div>` : ""}
+    </div>`;
+
   return `
     <section class="group">
       <article class="card budejimas">
@@ -347,7 +368,8 @@ function budejimuKortele(diena) {
           </div>
         </div>
         <div class="budejimu-sarasas">
-          ${unikalūs.map(x => `<div class="budejimo-eilute">${esc(x)}</div>`).join("")}
+          ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id)).join("")}
+          ${seni.map(x => eilute(null, x, null, null)).join("")}
         </div>
       </article>
     </section>`;
@@ -368,7 +390,7 @@ function dienuMygtukai() {
     const d = pridetiDienas(TODAY, i);
     const dt = new Date(d + "T12:00:00");
     const kiek = Duomenys.uzduotys.filter(u =>
-      u.data === d && u.busena !== "atlikta" &&
+      yraDarbas(u) && u.data === d && u.busena !== "atlikta" &&
       (Seansas.adminas() || atsak(u).includes(S.role))).length;
     const l = laisva(d);
     const zyme = kiek ? kiek + " d." : (l && l.svente ? esc(l.pavadinimas.split(" ")[0]) : "&nbsp;");
@@ -412,14 +434,14 @@ function tvarkytiJuosta(sokti) {
 }
 
 function koordinatoriausVaizdas() {
-  const visi = Duomenys.uzduotys.filter(u => u.data === S.diena);
+  const visi = Duomenys.uzduotys.filter(u => yraDarbas(u) && u.data === S.diena);
   const matomi = visi.filter(u =>
     (!S.filtras || atsak(u).includes(S.filtras)) &&
     (S.rodytiAtliktus || u.busena !== "atlikta"));
 
   const bePriskyrimo = matomi.filter(u => !atsak(u).length);
   const priskirti    = matomi.filter(u => atsak(u).length);
-  const vel = Duomenys.uzduotys.filter(u => veluoja(u) && u.data !== S.diena);
+  const vel = Duomenys.uzduotys.filter(u => yraDarbas(u) && veluoja(u) && u.data !== S.diena);
 
   const sarasas = ZMONES.map(p =>
     `<option value="${p.id}"${S.filtras === p.id ? " selected" : ""}>${esc(p.vardas)}</option>`).join("");
@@ -436,6 +458,7 @@ function koordinatoriausVaizdas() {
       <span class="sp"></span>
       <select class="inp slim" id="f-atsakingas"><option value="">Visi darbuotojai</option>${sarasas}</select>
       <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
+      <button class="btn ghost budejimo-mygtukas" id="naujas-budejimas">+ Budėjimas</button>
     </div>
     ${vel.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
         <span>⚠</span><span class="sp"><b>${vel.length}</b> neatlikti darbai iš praėjusių dienų</span>
@@ -443,12 +466,12 @@ function koordinatoriausVaizdas() {
     ${grupe("Nepriskirta", bePriskyrimo, "koordinatorius", true)}
     ${grupe("Priskirti darbai", priskirti, "koordinatorius")}
     ${budejimuKortele(S.diena)}
-    ${!matomi.length ? `<div class="empty"><div class="big">✓</div>Šią dieną darbų nėra</div>` : ""}
+    ${!matomi.length ? `<div class="empty" style="padding:26px 20px"><div class="big">✓</div>Šią dieną darbų nėra</div>` : ""}
   `;
 }
 
 function darbuotojoVaizdas() {
-  const mano = Duomenys.uzduotys.filter(u => atsak(u).includes(S.role));
+  const mano = Duomenys.uzduotys.filter(u => yraDarbas(u) && atsak(u).includes(S.role));
   const dienos   = mano.filter(u => u.data === S.diena &&
                      (S.rodytiAtliktus || u.busena !== "atlikta"));
   const pavėlavę = mano.filter(u => veluoja(u) && u.data !== S.diena);
@@ -586,6 +609,16 @@ document.addEventListener("click", async e => {
   if (_id === "f-atlikti") { S.rodytiAtliktus = !S.rodytiAtliktus; piesti(); return; }
   if (_id === "tema") { temaKeisti(); return; }
   if (_id === "fab") { atidarytiForma(null); return; }
+  if (_id === "naujas-budejimas") { atidarytiBudejima(null); return; }
+  if (_id === "bud-atsaukti" || _id === "ovl-bud") { $("#ovl-bud").classList.remove("on"); return; }
+  if (_id === "bud-irasyti") { await issaugotiBudejima(); return; }
+
+  const bv = e.target.closest("[data-bveiksmas]");
+  if (bv) {
+    if (bv.dataset.bveiksmas === "redaguoti") atidarytiBudejima(bv.dataset.id);
+    if (bv.dataset.bveiksmas === "trinti") { atidarytiTrynima(bv.dataset.id); }
+    return;
+  }
   if (_id === "atsaukti" || _id === "ovl") { $("#ovl").classList.remove("on"); return; }
   if (_id === "pr-atsaukti" || _id === "ovl-pr") { $("#ovl-pr").classList.remove("on"); return; }
   if (_id === "pr-irasyti") { await issaugotiPriskyrima(); return; }
@@ -717,6 +750,55 @@ function atidarytiTrynima(id) {
   const u = Duomenys.uzduotys.find(x => x.id === id);
   $("#tr-uzduotis").textContent = u.uzduotis;
   $("#ovl-tr").classList.add("on");
+}
+
+/* ---------- budėjimo forma ---------- */
+let redaguojamasBudejimas = null;
+
+function atidarytiBudejima(id) {
+  const u = id ? Duomenys.uzduotys.find(x => x.id === id) : null;
+  redaguojamasBudejimas = u ? u.id : null;
+  $("#bud-antraste").textContent = u ? "Redaguoti budėjimą" : "Naujas budėjimas";
+  $("#bud-data").value = u ? u.data : S.diena;
+  $("#bud-laikas").value = u && u.laikas ? String(u.laikas).slice(0, 5) : "";
+  $("#bud-renginys").value = u ? u.uzduotis : "";
+  $("#bud-ispejimas").innerHTML = "";
+  $("#bud-kas").innerHTML = zmoniuVarneles(u ? atsak(u) : [], "bud");
+  $("#ovl-bud").classList.add("on");
+  setTimeout(() => $("#bud-renginys").focus(), 50);
+}
+
+async function issaugotiBudejima() {
+  const data = $("#bud-data").value;
+  const renginys = $("#bud-renginys").value.trim();
+  if (!data || !renginys) {
+    $("#bud-ispejimas").innerHTML = "Reikia datos ir renginio pavadinimo";
+    return;
+  }
+  const kas = [...document.querySelectorAll('#bud-kas input:checked')].map(i => i.value);
+  const laikas = $("#bud-laikas").value || null;
+
+  if (redaguojamasBudejimas) {
+    const senas = Duomenys.uzduotys.find(x => x.id === redaguojamasBudejimas);
+    const nauji = kas.filter(x => !atsak(senas).includes(x));
+    await Duomenys.irasyti(redaguojamasBudejimas,
+      { data, laikas, uzduotis: renginys, atsakingi: kas },
+      `Budėjimas — ${renginys}`);
+    if (nauji.length && Pranesimai.skubu(data))
+      Pranesimai.siusti(redaguojamasBudejimas, "priskirta", nauji);
+  } else {
+    const t = {
+      id: "b" + Date.now(), tipas: "budejimas",
+      data, laikas, vieta: "", renginys: "", uzduotis: renginys,
+      pastaba: "", budejimas: "", atsakingi: kas,
+      busena: kas.length ? "priskirta" : "nauja", atlikta_data: null
+    };
+    await Duomenys.prideti(t);
+    if (kas.length && Pranesimai.skubu(data)) Pranesimai.siusti(t.id, "priskirta", kas);
+  }
+  redaguojamasBudejimas = null;
+  $("#ovl-bud").classList.remove("on");
+  piesti();
 }
 
 /* ---------- darbo forma: naujas arba redagavimas ---------- */

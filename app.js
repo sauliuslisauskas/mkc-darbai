@@ -823,9 +823,7 @@ function atidarytiForma(id) {
   $("#n-data").value = u ? (u.data || "") : S.diena;
   $("#n-uzduotis").value = u ? u.uzduotis : "";
   $("#n-vieta").value = u ? (u.vieta || "") : "";
-  $("#n-renginys").value = u ? (u.renginys || "") : "";
   $("#n-laikas").value = u && u.laikas ? String(u.laikas).slice(0, 5) : "";
-  $("#n-budejimas").value = u ? (u.budejimas || "") : "";
   $("#n-ispejimas").innerHTML = "";
   $("#n-atsakingas").innerHTML = zmoniuVarneles(u ? atsak(u) : [], "n");
   $("#ovl").classList.add("on");
@@ -844,10 +842,10 @@ document.addEventListener("submit", async e => {
     data: $("#n-data").value,
     laikas: $("#n-laikas").value || null,
     vieta: $("#n-vieta").value.trim(),
-    renginys: $("#n-renginys").value.trim(),
+    renginys: redaguojamas ? (Duomenys.uzduotys.find(x => x.id === redaguojamas) || {}).renginys || "" : "",
     uzduotis: $("#n-uzduotis").value.trim(),
     pastaba: "",
-    budejimas: $("#n-budejimas").value.trim(),
+    budejimas: "",
     atsakingi: [...document.querySelectorAll('#n-atsakingas input:checked')].map(i => i.value),
     busena: document.querySelector('#n-atsakingas input:checked') ? "priskirta" : "nauja",
     atlikta_data: null
@@ -864,7 +862,7 @@ document.addEventListener("submit", async e => {
       (String(senas.laikas || "").slice(0, 5) !== (t.laikas || ""));
     await Duomenys.irasyti(redaguojamas, {
       data: t.data, laikas: t.laikas, vieta: t.vieta, renginys: t.renginys,
-      uzduotis: t.uzduotis, budejimas: t.budejimas, atsakingi: t.atsakingi,
+      uzduotis: t.uzduotis, atsakingi: t.atsakingi,
       busena: t.atsakingi.length && senas.busena === "nauja" ? "priskirta"
             : (!t.atsakingi.length && senas.busena === "priskirta" ? "nauja" : senas.busena)
     }, `${t.uzduotis} — pakeista`);

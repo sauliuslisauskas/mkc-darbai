@@ -279,7 +279,8 @@ const Duomenys = {
    BŪSENA IR VAIZDAS
    ===================================================================== */
 const S = {
-  vaizdas: "darbai",               // darbai | naudotojai
+  vaizdas: "darbai",               // darbai | naudotojai | ataskaita
+  ataskaitosMenuo: null,
   role: "koordinatorius",          // arba darbuotojo id
   diena: TODAY,                    // pasirinkta diena koordinatoriaus vaizde
   filtras: "",                     // atsakingo filtras
@@ -535,9 +536,11 @@ function darbuotojoVaizdas() {
 function piesti() {
   const admin = Seansas.adminas();
   if (S.vaizdas === "naudotojai" && admin) { piestiNaudotojus(); return; }
+  if (S.vaizdas === "ataskaita" && admin) { piestiAtaskaita(); return; }
   $("#turinys").innerHTML = admin ? koordinatoriausVaizdas() : darbuotojoVaizdas();
   $("#fab").style.display = admin ? "grid" : "none";
   $("#naudotojai-mygtukas").style.display = admin ? "grid" : "none";
+  $("#ataskaitos-mygtukas").style.display = admin ? "grid" : "none";
   Pranesimai.busena().then(b => {
     const m = $("#pranesimu-mygtukas");
     if (!m) return;
@@ -1027,6 +1030,7 @@ document.addEventListener("click", async e => {
   if (_id === "pj-mygtukas") { await bandytiPrisijungti(); return; }
   if (_id === "atsijungti") { await Seansas.atsijungti(); location.reload(); return; }
   if (_id === "naudotojai-mygtukas") { S.vaizdas = "naudotojai"; piesti(); return; }
+  if (_id === "ataskaitos-mygtukas") { S.vaizdas = "ataskaita"; piesti(); return; }
   if (_id === "pranesimu-mygtukas") {
     if (_b && _b.dataset.busena === "ijungta") await Pranesimai.isjungti();
     else await Pranesimai.ijungti();

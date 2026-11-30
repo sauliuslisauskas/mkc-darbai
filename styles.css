@@ -2,11 +2,13 @@
   --bg:#0f1419; --panel:#161d25; --panel2:#1d252e; --line:#263039;
   --txt:#e6edf3; --muted:#8b9aa7; --accent:#4a9eff; --accent-dim:#1e3a5f;
   --ok:#3fb950; --warn:#d29922; --bad:#f85149; --shadow:0 1px 3px rgba(0,0,0,.4);
+  --viz-1:#338ced; --viz-2:#00a888; --viz-laisva:#e5484d;
 }
 [data-theme="light"]{
   --bg:#f3f5f7; --panel:#ffffff; --panel2:#f6f8fa; --line:#dde3ea;
   --txt:#1f2328; --muted:#5b6672; --accent:#1f6feb; --accent-dim:#ddeaff;
   --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --shadow:0 1px 3px rgba(0,0,0,.08);
+  --viz-1:#257de0; --viz-2:#00b894; --viz-laisva:#cf222e;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -309,3 +311,46 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
 /* greitas perkėlimas */
 .greiti{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px}
 .greiti .act{font-size:13px}
+
+/* ---------- ataskaita ---------- */
+.plyteles{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:20px
+}
+.plytele{
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px
+}
+.pl-pav{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650}
+.pl-sk{font-size:28px;font-weight:700;line-height:1.15;margin-top:3px;font-variant-numeric:tabular-nums}
+.pl-pa{font-size:12px;color:var(--muted);margin-top:1px}
+
+.legenda{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.legenda .sp{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legenda .sp1{background:var(--viz-1)} .legenda .sp2{background:var(--viz-2)}
+
+.juostos{display:grid;gap:10px}
+.juosta-eil{display:flex;align-items:center;gap:12px}
+.j-vardas{width:112px;flex:none;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.j-sritis{flex:1;min-width:60px}
+.j-svg{width:100%;height:34px;display:block}
+.j-sk{width:112px;flex:none;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.j-sk b{color:var(--txt)}
+.j-vel{color:var(--bad);font-size:11.5px}
+
+.kruvis{width:100%;height:150px;display:block;overflow:visible}
+.kruvis .k-asis{font-size:9px;fill:var(--muted);text-anchor:middle}
+.kruvis .k-virs{font-size:10px;fill:var(--txt);text-anchor:middle;font-weight:700}
+
+.keliami{display:grid;gap:8px}
+.kel-eil{display:flex;align-items:center;gap:10px;font-size:14px}
+.kel-sk{
+  flex:none;background:var(--accent-dim);color:var(--accent);border-radius:7px;
+  padding:2px 8px;font-weight:700;font-size:12.5px
+}
+.kel-tekstas{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media(max-width:620px){
+  .j-vardas{width:84px;font-size:12px}
+  .j-sk{width:86px;font-size:12px}
+  .plytele{padding:11px 12px}
+  .pl-sk{font-size:24px}
+}

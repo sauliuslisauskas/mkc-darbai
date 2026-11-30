@@ -10,13 +10,21 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOKENAS = Deno.env.get("LAPAS_TOKENAS")!;
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-lapas-tokenas"
+};
+
 const atsakymas = (k: unknown, s = 200) =>
   new Response(JSON.stringify(k), {
     status: s,
-    headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }
+    headers: { ...CORS, "Content-Type": "application/json" }
   });
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const url = new URL(req.url);
   const duotas = req.headers.get("x-lapas-tokenas") ?? url.searchParams.get("tokenas");
   if (!TOKENAS || duotas !== TOKENAS) return atsakymas({ klaida: "Neteisingas raktas" }, 401);

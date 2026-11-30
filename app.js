@@ -111,6 +111,13 @@ const atsak = u => Array.isArray(u.atsakingi) ? u.atsakingi : (u.atsakingas ? [u
 const yraBudejimas = u => (u.tipas || "darbas") === "budejimas";
 const yraDarbas = u => !yraBudejimas(u);
 const pavarde = id => { const z = zmogus(id); return z ? (z.vardas.split(" ")[1] || z.vardas) : ""; };
+/* „Matukynas A." — pavardė ir vardo pirma raidė */
+const pavardeSuRaide = id => {
+  const z = zmogus(id);
+  if (!z) return id;
+  const d = z.vardas.trim().split(/\s+/);
+  return d.length > 1 ? `${d[d.length - 1]} ${d[0][0]}.` : z.vardas;
+};
 const inicialai = v => v ? v.split(" ").map(x => x[0]).join("").slice(0, 2).toUpperCase() : "?";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 
@@ -354,7 +361,7 @@ function budejimuKortele(diena) {
       <div class="be-tekstas">
         ${laikas ? `<b>${String(laikas).slice(0,5)}</b> ` : ""}${esc(tekstas)}
         ${kas && kas.length
-          ? `<div class="be-kas">Budi: ${kas.map(x => esc(pavarde(x) || x)).join(", ")}</div>`
+          ? `<div class="be-kas">Budi: ${kas.map(x => esc(pavardeSuRaide(x))).join(", ")}</div>`
           : `<div class="be-kas be-nera">Budintis nepaskirtas</div>`}
       </div>
       ${admin && id ? `<div class="be-veiksmai">
@@ -369,7 +376,6 @@ function budejimuKortele(diena) {
         <div class="chead">
           <div style="flex:1">
             <div class="ctitle">BUDĖJIMAS</div>
-            <p class="place">Tą dieną vyksta renginys, reikalingas budėjimas</p>
           </div>
         </div>
         <div class="budejimu-sarasas">

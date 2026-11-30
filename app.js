@@ -17,12 +17,10 @@ const BUSENOS = {
   nukelta:   "Nukelta"
 };
 
-const ZMONES = [
-  { id: "lisauskas",   vardas: "Saulius Lisauskas" },
-  { id: "matukynas",   vardas: "Artūras Matukynas" },
-  { id: "murauskas",   vardas: "Virginijus Murauskas" },
-  { id: "kacinauskas", vardas: "Artūras Kačinauskas" },
-  { id: "brokas",      vardas: "Rimvydas Brokas" }
+/* Darbuotojai imami iš duomenų bazės — jie atsiranda kuriant paskyras.
+   Šis sąrašas naudojamas tik demonstraciniame režime. */
+let ZMONES = [
+  { id: "lisauskas", vardas: "Saulius Lisauskas" }
 ];
 
 /* ---------- datos pagalbininkai ---------- */
@@ -166,6 +164,7 @@ const Duomenys = {
     if (LIVE) {
       const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
       this.sb = createClient(CFG.url, CFG.anonKey);
+      await this.darbuotojai();
       await this.perkrauti();
       this.sb.channel("uzduotys-live")
         .on("postgres_changes", { event: "*", schema: "public", table: "uzduotys" }, p => {
@@ -187,6 +186,14 @@ const Duomenys = {
         };
       } catch (e) {}
     }
+  },
+
+  /* darbuotojų sąrašas = paskyrų savininkai */
+  async darbuotojai() {
+    const { data } = await this.sb.from("darbuotojai")
+      .select("id, vardas, aktyvus").order("vardas");
+    if (data) ZMONES = data.filter(d => d.aktyvus !== false)
+      .map(d => ({ id: d.id, vardas: d.vardas }));
   },
 
   async perkrauti() {
@@ -1050,8 +1057,6 @@ document.addEventListener("click", async e => {
   const _id = _b ? _b.id : (e.target.id || "");
   if (_id === "n-paskyra") {
     $("#np-vardas").value = "";
-    $("#np-darbuotojas").innerHTML = `<option value="">— nesusietas —</option>` +
-      ZMONES.map(z => `<option value="${z.id}">${esc(z.vardas)}</option>`).join("");
     $("#np-slaptazodis").value = sugalvotiSlaptazodi();
     $("#np-klaida").textContent = "";
     $("#np-prisijungimas").textContent = "—";
@@ -1080,7 +1085,6 @@ document.addEventListener("click", async e => {
     }
     const r = await Naudotojai.sukurti({
       pilnasVardas: pilnas,
-      darbuotojas: $("#np-darbuotojas").value || null,
       role: $("#np-role").value,
       slaptazodis: sl
     });

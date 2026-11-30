@@ -148,14 +148,17 @@ const Naudotojai = {
     return { klaida: error.message };
   },
 
-  async sukurti({ pilnasVardas, darbuotojas, role, slaptazodis }) {
+  async sukurti({ pilnasVardas, role, slaptazodis }) {
     const vardas = prisijungimoVardas(pilnasVardas);
     if (!LIVE) {
       if (DemoNaudotojai.rasti(vardas)) return { klaida: "Toks naudotojas jau yra" };
-      DemoNaudotojai.prideti({ vardas, darbuotojas, role, slaptazodis, aktyvus: true });
+      DemoNaudotojai.prideti({ vardas, darbuotojas: vardas, role, slaptazodis, aktyvus: true });
+      ZMONES.push({ id: vardas, vardas: pilnasVardas });
       return { vardas };
     }
-    return await this.funkcija("sukurti", { vardas, darbuotojas, role, slaptazodis });
+    const r = await this.funkcija("sukurti", { vardas, pilnas_vardas: pilnasVardas, role, slaptazodis });
+    if (!r || !r.klaida) await Duomenys.darbuotojai();
+    return r;
   },
 
   async keistiSlaptazodi(n, slaptazodis) {

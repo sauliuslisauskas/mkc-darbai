@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
 
   // 3. Veiksmai su tarnybinėmis teisėmis
   const admin = createClient(URL, SERVICE);
-  const { veiksmas, vardas, darbuotojas, role, slaptazodis, id, aktyvus } = await req.json();
+  const { veiksmas, vardas, pilnas_vardas, role, slaptazodis, id, aktyvus } = await req.json();
 
   if (veiksmas === "sukurti") {
     if (!vardas || !slaptazodis || slaptazodis.length < 6)
@@ -67,10 +67,18 @@ Deno.serve(async (req) => {
     });
     if (error) return atsakymas({ klaida: error.message }, 400);
 
+    // darbuotojas atsiranda kartu su paskyra — atskiro sąrašo nebereikia
+    await admin.from("darbuotojai").upsert({
+      id: vardas,
+      vardas: pilnas_vardas ?? vardas,
+      el_pastas: `${vardas}@${DOMENAS}`,
+      aktyvus: true
+    });
+
     const { error: pk } = await admin.from("profiliai").insert({
       id: data.user.id,
       vardas_prisijungimo: vardas,
-      darbuotojas: darbuotojas ?? null,
+      darbuotojas: vardas,
       role: role === "administratorius" ? "administratorius" : "darbuotojas",
       aktyvus: true
     });

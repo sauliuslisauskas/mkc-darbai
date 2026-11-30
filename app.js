@@ -201,7 +201,11 @@ const Duomenys = {
   },
 
   pritaikyti(p) {
-    if (p.eventType === "INSERT") this.uzduotys.push(p.new);
+    // naujas įrašas jau gali būti pridėtas vietoje — nedubliuojam
+    if (p.eventType === "INSERT") {
+      if (!this.uzduotys.some(u => u.id === p.new.id)) this.uzduotys.push(p.new);
+      else this.uzduotys = this.uzduotys.map(u => u.id === p.new.id ? p.new : u);
+    }
     else if (p.eventType === "UPDATE")
       this.uzduotys = this.uzduotys.map(u => u.id === p.new.id ? p.new : u);
     else if (p.eventType === "DELETE")

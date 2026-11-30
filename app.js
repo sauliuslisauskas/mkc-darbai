@@ -232,6 +232,23 @@ const Duomenys = {
     else this.vietoje(zinute);
   },
 
+  /* vienintelis veiksmas, leidžiamas darbuotojui — atlikimo žyma */
+  async pazymeti(id, atlikta) {
+    const u = this.uzduotys.find(x => x.id === id);
+    const patch = {
+      busena: atlikta ? "atlikta" : (atsak(u).length ? "priskirta" : "nauja"),
+      atlikta_data: atlikta ? TODAY : null,
+      atliko: atlikta ? (Seansas.as ? Seansas.as.darbuotojas : null) : null
+    };
+    this.uzduotys = this.uzduotys.map(x => x.id === id ? { ...x, ...patch } : x);
+    if (LIVE) {
+      const { error } = await this.sb.rpc("pazymeti", { p_id: id, p_atlikta: atlikta });
+      if (error) { toast("Nepavyko pažymėti: " + error.message); await this.perkrauti(); }
+    } else {
+      this.vietoje(`${u.uzduotis} — ${atlikta ? "atlikta" : "atžymėta"}`);
+    }
+  },
+
   async salinti(id) {
     const u = this.uzduotys.find(x => x.id === id);
     this.uzduotys = this.uzduotys.filter(x => x.id !== id);
@@ -605,15 +622,8 @@ document.addEventListener("click", async e => {
     if (v.dataset.veiksmas === "trinti")   { atidarytiTrynima(id); return; }
     if (v.dataset.veiksmas === "pradeti")
       await Duomenys.irasyti(id, { busena: "vykdoma" }, `${u.uzduotis} — pradėta`);
-    if (v.dataset.veiksmas === "atlikti")
-      await Duomenys.irasyti(id, {
-        busena: "atlikta", atlikta_data: TODAY,
-        atliko: S.role === "koordinatorius" ? null : S.role
-      }, `${u.uzduotis} — atlikta${S.role === "koordinatorius" ? "" : " (" + pavarde(S.role) + ")"}`);
-    if (v.dataset.veiksmas === "atzymeti")
-      await Duomenys.irasyti(id, {
-        busena: atsak(u).length ? "priskirta" : "nauja", atlikta_data: null, atliko: null
-      }, `${u.uzduotis} — atžymėta kaip neatlikta`);
+    if (v.dataset.veiksmas === "atlikti")  await Duomenys.pazymeti(id, true);
+    if (v.dataset.veiksmas === "atzymeti") await Duomenys.pazymeti(id, false);
     piesti(); return;
   }
 

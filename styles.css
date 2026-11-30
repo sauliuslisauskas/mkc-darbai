@@ -54,7 +54,7 @@ button{cursor:pointer;border:none;background:none}
 
 /* ---------- dienos juosta ---------- */
 .strip{display:flex;align-items:stretch;gap:7px;padding-bottom:10px}
-.daystrip{display:flex;gap:7px;overflow-x:auto;scroll-snap-type:x proximity;flex:1;scroll-behavior:smooth;padding-bottom:2px}
+.daystrip{display:flex;gap:7px;overflow-x:auto;scroll-snap-type:x proximity;flex:1;padding-bottom:2px}
 .arrow{
   flex:none;width:30px;border:1px solid var(--line);border-radius:11px;background:var(--panel);
   color:var(--muted);font-size:19px;line-height:1

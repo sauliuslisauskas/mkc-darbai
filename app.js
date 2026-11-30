@@ -424,7 +424,7 @@ function tvarkytiJuosta(sokti) {
   j.scrollLeft = S.slinktis;
   if (sokti) {
     const akt = j.querySelector('[aria-selected="true"]');
-    if (akt) akt.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    if (akt) akt.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
   }
   j.onscroll = () => {
     S.slinktis = j.scrollLeft;
@@ -580,7 +580,7 @@ document.addEventListener("click", async e => {
   const _b = e.target.closest("button");
   const _id = _b ? _b.id : (e.target.id || "");
   const d = e.target.closest("[data-diena]");
-  if (d) { S.diena = d.dataset.diena; piesti(); tvarkytiJuosta(true); return; }
+  if (d) { S.diena = d.dataset.diena; piesti(); return; }
 
   const sl = e.target.closest("[data-slinkti]");
   if (sl) {

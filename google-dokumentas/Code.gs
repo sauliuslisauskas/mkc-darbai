@@ -18,6 +18,10 @@
 
 var DIENU = 7;   // kiek dienų į priekį rodyti
 
+// Viešasis „Supabase“ raktas — jis viešas pagal paskirtį, duomenis saugo
+// atskiras LAPAS_TOKENAS ir duomenų bazės teisės.
+var VIESAS_RAKTAS = 'sb_publishable_OPeQ1TddL2k9pdUPNwFSuQ_OX8eYthe';
+
 function sukurtiLaikmati() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('atnaujinti').timeBased().everyHours(1).create();
@@ -31,7 +35,11 @@ function atnaujinti() {
   if (!url || !tok) throw new Error('Nenustatytos scenarijaus ypatybės LAPAS_URL ir LAPAS_TOKENAS');
 
   var atsakas = UrlFetchApp.fetch(url + '?dienu=' + DIENU, {
-    headers: { 'x-lapas-tokenas': tok },
+    headers: {
+      'x-lapas-tokenas': tok,
+      'apikey': VIESAS_RAKTAS,
+      'Authorization': 'Bearer ' + VIESAS_RAKTAS
+    },
     muteHttpExceptions: true
   });
   if (atsakas.getResponseCode() !== 200) {

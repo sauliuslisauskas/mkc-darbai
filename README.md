@@ -93,6 +93,19 @@ Funkcija pati patikrina, ar kreipiasi administratorius; iš kitų ji priima tik 
 Kai darbas priskirtas keliems, bet kuriam jį pažymėjus, jis tampa atliktas
 visiems — prie būsenos lieka, kas ir kada pažymėjo (`atliko` laukas).
 
+## 4c. Atvaizdavimas „Google“ dokumente (pereinamuoju laikotarpiu)
+
+Vienos krypties: programėlė -> dokumentas. Dokumente rankomis nerašoma.
+
+1. „Supabase“ -> Edge Functions -> Secrets: pridėti `LAPAS_TOKENAS` (atsitiktinė eilutė).
+2. Sukurti „Google“ dokumentą -> Plėtiniai -> Apps Script -> įklijuoti `google-dokumentas/Code.gs`.
+3. Projekto nustatymai -> Scenarijaus ypatybės:
+   - `LAPAS_URL` = `https://fblaecrehgajrspadljm.supabase.co/functions/v1/dienos-lapas`
+   - `LAPAS_TOKENAS` = tas pats raktas
+4. Įvykdyti funkciją `atnaujinti` (patvirtinti leidimus), tada `sukurtiLaikmati` — dokumentas atsinaujins kas valandą.
+
+Funkcija `dienos-lapas` atiduoda artimiausių 7 dienų darbus ir budėjimus; ji tik skaito.
+
 ## 5. Kiti žingsniai
 
 1. **Prisijungimai.** Dabar rolė pasirenkama viršuje ir tai veikia tik kaip peržiūra — teises realiai įgyvendina tik prisijungimai. Įjungus Supabase Auth, darbuotojas prisijungia nuoroda iš el. pašto (magic link) arba darbine „Google“ paskyra, ir `schema.sql` B varianto teisės apsaugo duomenis.

@@ -599,6 +599,8 @@ async function piestiNaudotojus() {
 /* ---------- pranešimai ---------- */
 function toast(txt) {
   if (!txt) return;
+  const esami = $("#toasts").children;
+  while (esami.length >= 3) esami[0].remove();
   const el = document.createElement("div");
   el.className = "toast";
   el.innerHTML = `<b>Atnaujinta.</b> ${esc(txt)}`;

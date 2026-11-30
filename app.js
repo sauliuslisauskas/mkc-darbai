@@ -22,13 +22,7 @@ const ZMONES = [
   { id: "matukynas",   vardas: "Artūras Matukynas" },
   { id: "murauskas",   vardas: "Virginijus Murauskas" },
   { id: "kacinauskas", vardas: "Artūras Kačinauskas" },
-  { id: "brokas",      vardas: "Rimvydas Brokas" },
-  { id: "bakula",      vardas: "Vygandas Bakula" },
-  { id: "kulikauskas", vardas: "Giedrius Kulikauskas" },
-  { id: "kavaliauskas",vardas: "Vidas Kavaliauskas" },
-  { id: "urboniene",   vardas: "Aira Urbonienė" },
-  { id: "latoziene",   vardas: "Rita Latožienė" },
-  { id: "cirtautaite", vardas: "Daina Cirtautaitė" }
+  { id: "brokas",      vardas: "Rimvydas Brokas" }
 ];
 
 /* ---------- datos pagalbininkai ---------- */

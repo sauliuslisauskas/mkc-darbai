@@ -1,7 +1,7 @@
 /* MKC darbai — service worker.
    Programėlės kiautas laikomas atmintyje, kad atsidarytų iškart ir be ryšio;
    duomenys VISADA imami iš tinklo, kad nematytum pasenusio sąrašo. */
-const CACHE = "mkc-darbai-v3";
+const CACHE = "mkc-darbai-v4";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./config.js",
                "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
@@ -38,6 +38,9 @@ self.addEventListener("push", e => {
     badge: "./icon-192.png",
     tag: d.tag || "mkc-darbai",
     renotify: true,
+    silent: false,                       // skamba įprastu telefono pranešimo garsu
+    vibrate: [200, 100, 200],
+    requireInteraction: !!d.svarbu,      // svarbūs lieka ekrane, kol paliečiamas
     data: { url: d.url || "./index.html" }
   }));
 });

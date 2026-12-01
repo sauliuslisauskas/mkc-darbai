@@ -557,11 +557,17 @@ function piesti() {
 async function piestiNaudotojus() {
   $("#fab").style.display = "none";
   const sar = await Naudotojai.sarasas();
+  let supranesimais = new Set();
+  if (LIVE) {
+    const { data } = await Duomenys.sb.from("pranesimu_prenumeratos").select("darbuotojas");
+    (data || []).forEach(p => supranesimais.add(p.darbuotojas));
+  }
   $("#turinys").innerHTML = `
     <div class="bar">
       <h2>Darbuotojų paskyros</h2>
       <span class="sp"></span>
       <button class="btn ghost" data-vaizdas="darbai">← Atgal į darbus</button>
+      <button class="btn ghost" id="bandomasis">Bandomasis pranešimas</button>
       <button class="btn" id="n-paskyra">+ Nauja paskyra</button>
     </div>
     <p class="place" style="margin-bottom:14px">
@@ -580,6 +586,9 @@ async function piestiNaudotojus() {
                 ${n.darbuotojas && zmogus(n.darbuotojas) ? esc(zmogus(n.darbuotojas).vardas) : "—"} ·
                 ${n.role === "administratorius" ? "administratorius" : "darbuotojas"}
                 ${n.aktyvus ? "" : " · <b style='color:var(--bad)'>išjungta</b>"}
+                · ${supranesimais.has(n.darbuotojas)
+                    ? `<b style="color:var(--ok)">pranešimai įjungti</b>`
+                    : `<b style="color:var(--warn)">pranešimai neįjungti</b>`}
               </p>
             </div>
           </div>
@@ -702,7 +711,7 @@ document.addEventListener("change", async e => {
         busena: v.value,
         atlikta_data: v.value === "atlikta" ? TODAY : null
       }, `${u.uzduotis} — ${BUSENOS[v.value].toLowerCase()}`);
-      if (v.value === "nukelta" && atsak(u).length && Pranesimai.skubu(u.data))
+      if (v.value === "nukelta" && atsak(u).length)
         Pranesimai.siusti(id, "atsaukta");
     }
     piesti();
@@ -737,7 +746,7 @@ async function issaugotiPriskyrima() {
     atsakingi: kas,
     busena: kas.length && u.busena === "nauja" ? "priskirta" : (!kas.length && u.busena === "priskirta" ? "nauja" : u.busena)
   }, `${u.uzduotis} — ${kas.length ? "priskirta: " + kas.map(pavarde).join(", ") : "atsakingi pašalinti"}`);
-  if (nauji.length && Pranesimai.skubu(u.data)) Pranesimai.siusti(priskiriama, "priskirta", nauji);
+  if (nauji.length) Pranesimai.siusti(priskiriama, "priskirta", nauji);
   $("#ovl-pr").classList.remove("on");
   piesti();
 }
@@ -770,8 +779,7 @@ async function issaugotiPerkelima() {
   if (!nd) { $("#pk-ispejimas").innerHTML = "Data privaloma"; return; }
   await Duomenys.irasyti(perkeliama, { data: nd, laikas: nl },
     `${u.uzduotis} — perkelta į ${ilgaData(nd)}${nl ? ", " + nl : ""}`);
-  if (atsak(u).length && (Pranesimai.skubu(nd) || Pranesimai.skubu(u.data)))
-    Pranesimai.siusti(perkeliama, "laikas");
+  if (atsak(u).length) Pranesimai.siusti(perkeliama, "laikas");
   $("#ovl-pk").classList.remove("on");
   piesti();
 }
@@ -817,8 +825,7 @@ async function issaugotiBudejima() {
     await Duomenys.irasyti(redaguojamasBudejimas,
       { data, laikas, uzduotis: renginys, atsakingi: kas },
       `Budėjimas — ${renginys}`);
-    if (nauji.length && Pranesimai.skubu(data))
-      Pranesimai.siusti(redaguojamasBudejimas, "priskirta", nauji);
+    if (nauji.length) Pranesimai.siusti(redaguojamasBudejimas, "priskirta", nauji);
   } else {
     const t = {
       id: "b" + Date.now(), tipas: "budejimas",
@@ -827,7 +834,7 @@ async function issaugotiBudejima() {
       busena: kas.length ? "priskirta" : "nauja", atlikta_data: null
     };
     await Duomenys.prideti(t);
-    if (kas.length && Pranesimai.skubu(data)) Pranesimai.siusti(t.id, "priskirta", kas);
+    if (kas.length) Pranesimai.siusti(t.id, "priskirta", kas);
   }
   redaguojamasBudejimas = null;
   $("#ovl-bud").classList.remove("on");
@@ -888,15 +895,12 @@ document.addEventListener("submit", async e => {
       busena: t.atsakingi.length && senas.busena === "nauja" ? "priskirta"
             : (!t.atsakingi.length && senas.busena === "priskirta" ? "nauja" : senas.busena)
     }, `${t.uzduotis} — pakeista`);
-    if (nauji.length && Pranesimai.skubu(t.data))
-      Pranesimai.siusti(redaguojamas, "priskirta", nauji);
-    else if (laikasPakito && t.atsakingi.length &&
-             (Pranesimai.skubu(t.data) || Pranesimai.skubu(senas.data)))
+    if (nauji.length) Pranesimai.siusti(redaguojamas, "priskirta", nauji);
+    else if (laikasPakito && t.atsakingi.length)
       Pranesimai.siusti(redaguojamas, "laikas");
   } else {
     await Duomenys.prideti(t);
-    if (t.atsakingi.length && Pranesimai.skubu(t.data))
-      Pranesimai.siusti(t.id, "naujas");
+    if (t.atsakingi.length) Pranesimai.siusti(t.id, "naujas");
   }
 
   redaguojamas = null;
@@ -979,13 +983,31 @@ const Pranesimai = {
   async siusti(uzduotis_id, priezastis, kam) {
     if (!LIVE || !Seansas.adminas()) return;
     try {
-      const { error } = await Duomenys.sb.functions.invoke("pranesimai", {
+      const { data, error } = await Duomenys.sb.functions.invoke("pranesimai", {
         body: { uzduotis_id, priezastis, kam: kam || null }
       });
-      if (error && error.context && error.context.status === 401) {
-        toast("Sesija pasibaigė — prisijunk iš naujo, kad veiktų pranešimai");
+      if (error) {
+        if (error.context && error.context.status === 401)
+          toast("Sesija pasibaigė — prisijunk iš naujo, kad veiktų pranešimai");
+        return;
+      }
+      if (data && data.issiusta) {
+        toast(`Pranešimas išsiųstas (${data.issiusta})`);
+      } else if (data && data.beprenumeratos && data.beprenumeratos.length) {
+        toast("Pranešimų negaus: " + data.beprenumeratos.join(", ") +
+              " — jie dar neįjungę pranešimų telefone");
       }
     } catch (e) {}
+  },
+
+  /* bandomasis pranešimas sau */
+  async bandymas() {
+    const { data, error } = await Duomenys.sb.functions.invoke("pranesimai", {
+      body: { testas: true }
+    });
+    toast(error ? "Nepavyko: " + error.message
+                : (data && data.issiusta ? `Bandomasis pranešimas išsiųstas (${data.issiusta})`
+                                         : "Šiame įrenginyje pranešimai neįjungti"));
   },
 
   skubu(data) {
@@ -1083,6 +1105,7 @@ let naudotojasRedaguojamas = null;
 document.addEventListener("click", async e => {
   const _b = e.target.closest("button");
   const _id = _b ? _b.id : (e.target.id || "");
+  if (_id === "bandomasis") { await Pranesimai.bandymas(); return; }
   if (_id === "n-paskyra") {
     $("#np-vardas").value = "";
     $("#np-slaptazodis").value = sugalvotiSlaptazodi();

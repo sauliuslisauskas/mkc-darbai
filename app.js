@@ -947,9 +947,12 @@ const Pranesimai = {
   },
 
   async ijungti() {
-    if (!this.galima()) { toast("Šis įrenginys pranešimų nepalaiko"); return; }
-    const leidimas = await Notification.requestPermission();
-    if (leidimas !== "granted") { toast("Pranešimai neleisti — leidimą galima duoti telefono nustatymuose"); return; }
+    if (!this.galima()) { pagalbosLangas("nepalaiko"); return; }
+    if (Notification.permission === "denied") { pagalbosLangas("uzdrausta"); return; }
+    let leidimas;
+    try { leidimas = await Notification.requestPermission(); }
+    catch (e) { pagalbosLangas("uzdrausta"); return; }
+    if (leidimas !== "granted") { pagalbosLangas("uzdrausta"); return; }
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({
@@ -1014,6 +1017,55 @@ const Pranesimai = {
     return data === TODAY || data === pridetiDienas(TODAY, 1);
   }
 };
+
+/* ---------- pagalba, kai pranešimų įjungti nepavyksta ---------- */
+function pagalbosLangas(kodas) {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const idiegta = window.matchMedia("(display-mode: standalone)").matches ||
+                  window.navigator.standalone === true;
+
+  let turinys;
+  if (kodas === "nepalaiko" && ios && !idiegta) {
+    turinys = `
+      <p>„iPhone“ pranešimus leidžia tik tada, kai programėlė įdiegta į pagrindinį ekraną.</p>
+      <ol>
+        <li>Atidaryk šį adresą per <b>Safari</b> (ne Chrome).</li>
+        <li>Apačioje paspausk dalijimosi mygtuką.</li>
+        <li>Pasirink <b>„Į pagrindinį ekraną“</b>.</li>
+        <li>Atidaryk programėlę nuo ikonos ir vėl paspausk varpelį.</li>
+      </ol>`;
+  } else if (kodas === "nepalaiko") {
+    turinys = `
+      <p>Ši naršyklė pranešimų nepalaiko arba programėlė atidaryta ne per ją.</p>
+      <ol>
+        <li>Atidaryk adresą per <b>Chrome</b> arba <b>Samsung Internet</b>.</li>
+        <li>Meniu (trys taškeliai) → <b>„Įdiegti programėlę“</b> arba „Pridėti prie pagrindinio ekrano“.</li>
+        <li>Atidaryk nuo ikonos ir paspausk varpelį.</li>
+      </ol>`;
+  } else {
+    turinys = `
+      <p>Pranešimai šiam adresui uždrausti. Telefone reikia juos leisti rankomis —
+         dažniausiai užtenka pirmo žingsnio.</p>
+      <p><b>Chrome (Samsung, Xiaomi ir kt.)</b></p>
+      <ol>
+        <li>Meniu (trys taškeliai) → <b>Nustatymai</b> → <b>Svetainių nustatymai</b> → <b>Pranešimai</b>.</li>
+        <li>Sąraše susirask <b>sauliuslisauskas.github.io</b> ir pasirink <b>Leisti</b>.</li>
+      </ol>
+      <p><b>Samsung Internet</b></p>
+      <ol>
+        <li>Meniu → <b>Nustatymai</b> → <b>Svetainės ir atsisiuntimai</b> → <b>Pranešimai</b> → leisti šiam adresui.</li>
+      </ol>
+      <p><b>Jei vis tiek neateina</b></p>
+      <ol>
+        <li>Telefono <b>Nustatymai</b> → <b>Programos</b> → „MKC darbai“ arba „Chrome“ → <b>Pranešimai</b> → įjungti.</li>
+        <li>Samsung: <b>Nustatymai</b> → <b>Baterija</b> → <b>Foninio naudojimo apribojimai</b> →
+            patikrinti, kad programėlės nebūtų tarp „miegančių“.</li>
+      </ol>`;
+  }
+
+  $("#pagalbos-turinys").innerHTML = turinys;
+  $("#ovl-pagalba").classList.add("on");
+}
 
 /* ---------- prisijungimo ekranas ---------- */
 function rodytiPrisijungima(klaida) {
@@ -1106,6 +1158,8 @@ document.addEventListener("click", async e => {
   const _b = e.target.closest("button");
   const _id = _b ? _b.id : (e.target.id || "");
   if (_id === "bandomasis") { await Pranesimai.bandymas(); return; }
+  if (_id === "pagalba-gerai" || _id === "ovl-pagalba") { $("#ovl-pagalba").classList.remove("on"); return; }
+  if (_id === "pagalba-pranesimai") { pagalbosLangas("uzdrausta"); return; }
   if (_id === "n-paskyra") {
     $("#np-vardas").value = "";
     $("#np-slaptazodis").value = sugalvotiSlaptazodi();

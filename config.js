@@ -1,10 +1,8 @@
 /* ------------------------------------------------------------------
    MKC DARBAI — prisijungimo nustatymai
 
-   Kol šie laukai tušti, programėlė veikia DEMONSTRACINIU režimu:
-   duomenys laikomi tik tavo naršyklėje ir niekur nesiunčiami.
-
-   Kai turėsi Supabase projektą (Settings -> API), įrašyk:
+   Be šių laukų programėlė neveikia — duomenys laikomi tik Supabase
+   duomenų bazėje. Supabase projekte (Settings -> API) randama:
      url      = "Project URL"
      anonKey  = "anon public" raktas
    anon raktas yra viešas pagal savo prigimtį — jį saugo duomenų bazės

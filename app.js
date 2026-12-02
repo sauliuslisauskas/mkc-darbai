@@ -1,13 +1,12 @@
 /* =======================================================================
    MKC DARBAI — ūkio ir renginių darbų programėlė
-   Veikia dviem režimais:
-     • DEMO  — kai config.js tuščias: duomenys tik šioje naršyklėje
-     • LIVE  — kai įrašytas Supabase URL ir anon raktas: bendra duomenų
-               bazė + atnaujinimai realiu laiku visuose telefonuose
+   Duomenys — bendroje Supabase duomenų bazėje; pakeitimai pasiekia
+   visus telefonus realiu laiku. Veikimui reikia config.js su Supabase
+   adresu ir raktu.
    ===================================================================== */
 
 const CFG = window.MKC_CONFIG || {};
-const LIVE = Boolean(CFG.url && CFG.anonKey);
+const SUKONFIGURUOTA = Boolean(CFG.url && CFG.anonKey);
 
 const BUSENOS = {
   nauja:     "Nauja",
@@ -17,11 +16,8 @@ const BUSENOS = {
   nukelta:   "Nukelta"
 };
 
-/* Darbuotojai imami iš duomenų bazės — jie atsiranda kuriant paskyras.
-   Šis sąrašas naudojamas tik demonstraciniame režime. */
-let ZMONES = [
-  { id: "lisauskas", vardas: "Saulius Lisauskas" }
-];
+/* Darbuotojai imami iš duomenų bazės — jie atsiranda kuriant paskyras. */
+let ZMONES = [];
 
 /* ---------- datos pagalbininkai ---------- */
 const pad = n => String(n).padStart(2, "0");
@@ -121,44 +117,6 @@ const pavardeSuRaide = id => {
 const inicialai = v => v ? v.split(" ").map(x => x[0]).join("").slice(0, 2).toUpperCase() : "?";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 
-/* ---------- pradiniai duomenys (tikri gruodžio darbai) ---------- */
-function seed() {
-  const d1 = "2026-12-01", d4 = "2026-12-04";
-  return [
-    { id:"u1", data:d1, laikas:"10:00", vieta:"Didžioji salė", renginys:"Profesinio rengimo centro renginys",
-      uzduotis:"Pastatyti profesinio rengimo centro rėmą; tentas rūbinėje, nuleidžiamas prie pat rėmo apačios; patiesti raudoną kilimą",
-      atsakingi:["matukynas","brokas"], busena:"priskirta", pastaba:"", budejimas:"", atlikta_data:null },
-    { id:"u2", data:d1, laikas:"10:30", vieta:"Miesto erdvė", renginys:"Prakartėlė",
-      uzduotis:"Prakartėlės statymas ir gyvulių vežimas",
-      atsakingi:["murauskas"], busena:"vykdoma", pastaba:"", budejimas:"", atlikta_data:null },
-    { id:"u3", data:d1, laikas:null, vieta:"Miesto erdvė", renginys:"Prakartėlė",
-      uzduotis:"Kupolo puošyba po prakartėlės pastatymo",
-      atsakingi:[], busena:"nauja", pastaba:"Vykdoma iškart po prakartėlės pastatymo", atlikta_data:null },
-    { id:"u4", data:d4, laikas:"08:30", vieta:"Seimas, Vilnius", renginys:"R. Bartkaus instaliacija",
-      uzduotis:"Instaliacijos nuvežimas į Seimą; telferis pristatomas remontui į Pramonės g. 101, Vilnius",
-      atsakingi:[], busena:"nauja",
-      pastaba:"Kontaktinis asmuo sandėlininkas Žilvinas, tel. +370 615 12787. Pietų pertrauka 12–13 val.", atlikta_data:null },
-    { id:"u5", data:d4, laikas:null, vieta:"Vidara", renginys:"",
-      uzduotis:"25 renginių tvorelių parsivežimas",
-      atsakingi:["bakula"], busena:"priskirta", pastaba:"", budejimas:"", atlikta_data:null },
-    { id:"u6", data:d4, laikas:null, vieta:"Didžioji salė", renginys:"",
-      uzduotis:"Priimti grąžinamą rėmą ir raudoną kilimą iš „Spindulio“",
-      atsakingi:[], busena:"nauja", pastaba:"Paskolinta; grąžinimas gruodžio 4 d.", atlikta_data:null },
-    { id:"u7", data:"2026-12-02", laikas:null, vieta:"Liudvinavas", renginys:"",
-      uzduotis:"Nuvežti 6 pakylas su laiptais ir 50 cm kojomis",
-      atsakingi:[], busena:"nauja", pastaba:"Laiką derinti su Liudvinavo skyriumi", atlikta_data:null },
-    { id:"u8", data:"2026-12-02", laikas:null, vieta:"Mažoji salė", renginys:"",
-      uzduotis:"Rozetės mažojoje salėje",
-      atsakingi:["kacinauskas"], busena:"priskirta", pastaba:"", budejimas:"", atlikta_data:null },
-    { id:"u9", data:"2026-12-03", laikas:null, vieta:"Garažas → Sidabros kabinetas", renginys:"",
-      uzduotis:"Lentynų pernešimas iš garažo",
-      atsakingi:[], busena:"nauja", pastaba:"", budejimas:"", atlikta_data:null },
-    { id:"u10", data:"2026-12-03", laikas:null, vieta:"Didžioji scena", renginys:"",
-      uzduotis:"Scenoje perkabinti kulisus",
-      atsakingi:["kulikauskas"], busena:"nauja", pastaba:"Prieš pradedant suderinti su koordinatoriumi", atlikta_data:null }
-  ];
-}
-
 /* =======================================================================
    DUOMENŲ SLUOKSNIS
    ===================================================================== */
@@ -168,30 +126,14 @@ const Duomenys = {
 
   async start(onChange) {
     this.onChange = onChange;
-    if (LIVE) {
-      const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
-      this.sb = createClient(CFG.url, CFG.anonKey);
-      // duomenys kraunami tik prisijungus — be prisijungimo teisės jų neduoda
-    } else {
-      try {
-        const saved = localStorage.getItem("mkc-darbai");
-        this.uzduotys = saved ? JSON.parse(saved) : seed();
-      } catch (e) { this.uzduotys = seed(); }
-      await this.uzdarytiBudejimus();
-      // demo režime pakeitimai keliauja tarp atvertų kortelių tame pačiame įrenginyje
-      try {
-        this.kanalas = new BroadcastChannel("mkc-darbai");
-        this.kanalas.onmessage = ev => {
-          this.uzduotys = ev.data.uzduotys;
-          onChange(ev.data.zinute);
-        };
-      } catch (e) {}
-    }
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+    this.sb = createClient(CFG.url, CFG.anonKey);
+    // duomenys kraunami tik prisijungus — be prisijungimo teisės jų neduoda
   },
 
   /* iškviečiama po sėkmingo prisijungimo */
   async pradetiLive() {
-    if (!LIVE || this.gyvai) return;
+    if (this.gyvai) return;
     this.gyvai = true;
     await this.darbuotojai();
     await this.uzdarytiBudejimus();
@@ -214,21 +156,8 @@ const Duomenys = {
 
   /* pasibaigusios dienos budėjimai automatiškai tampa įvykdyti */
   async uzdarytiBudejimus() {
-    const sianden = iso(new Date());
-    if (LIVE) {
-      const { data, error } = await this.sb.rpc("uzdaryti_budejimus");
-      return error ? 0 : (data || 0);
-    }
-    let n = 0;
-    this.uzduotys = this.uzduotys.map(u => {
-      if (yraBudejimas(u) && u.data < sianden && u.busena !== "atlikta") {
-        n++;
-        return { ...u, busena: "atlikta", atlikta_data: u.data };
-      }
-      return u;
-    });
-    if (n) { try { localStorage.setItem("mkc-darbai", JSON.stringify(this.uzduotys)); } catch (e) {} }
-    return n;
+    const { data, error } = await this.sb.rpc("uzdaryti_budejimus");
+    return error ? 0 : (data || 0);
   },
 
   async perkrauti() {
@@ -256,8 +185,7 @@ const Duomenys = {
 
   async irasyti(id, patch, zinute) {
     this.uzduotys = this.uzduotys.map(u => u.id === id ? { ...u, ...patch } : u);
-    if (LIVE) await this.sb.from("uzduotys").update(patch).eq("id", id);
-    else this.vietoje(zinute);
+    await this.sb.from("uzduotys").update(patch).eq("id", id);
   },
 
   /* vienintelis veiksmas, leidžiamas darbuotojui — atlikimo žyma */
@@ -269,31 +197,21 @@ const Duomenys = {
       atliko: atlikta ? (Seansas.as ? Seansas.as.darbuotojas : null) : null
     };
     this.uzduotys = this.uzduotys.map(x => x.id === id ? { ...x, ...patch } : x);
-    if (LIVE) {
-      const { error } = await this.sb.rpc("pazymeti", { p_id: id, p_atlikta: atlikta });
-      if (error) { toast("Nepavyko pažymėti: " + error.message); await this.perkrauti(); }
-    } else {
-      this.vietoje(`${u.uzduotis} — ${atlikta ? "atlikta" : "atžymėta"}`);
-    }
+    const { error } = await this.sb.rpc("pazymeti", { p_id: id, p_atlikta: atlikta });
+    if (error) { toast("Nepavyko pažymėti: " + error.message); await this.perkrauti(); }
   },
 
   async salinti(id) {
     const u = this.uzduotys.find(x => x.id === id);
     this.uzduotys = this.uzduotys.filter(x => x.id !== id);
-    if (LIVE) await this.sb.from("uzduotys").delete().eq("id", id);
-    else this.vietoje(`Darbas ištrintas: ${u ? u.uzduotis : ""}`);
+    await this.sb.from("uzduotys").delete().eq("id", id);
   },
 
   async prideti(t) {
     this.uzduotys.push(t);
-    if (LIVE) await this.sb.from("uzduotys").insert(t);
-    else this.vietoje(`Naujas darbas: ${t.uzduotis}`);
+    await this.sb.from("uzduotys").insert(t);
   },
 
-  vietoje(zinute) {
-    try { localStorage.setItem("mkc-darbai", JSON.stringify(this.uzduotys)); } catch (e) {}
-    try { this.kanalas && this.kanalas.postMessage({ uzduotys: this.uzduotys, zinute }); } catch (e) {}
-  }
 };
 
 /* =======================================================================
@@ -581,8 +499,8 @@ function piesti() {
 async function piestiNaudotojus() {
   $("#fab").style.display = "none";
   const sar = await Naudotojai.sarasas();
-  let supranesimais = new Set();
-  if (LIVE) {
+  const supranesimais = new Set();
+  {
     const { data } = await Duomenys.sb.from("pranesimu_prenumeratos").select("darbuotojas");
     (data || []).forEach(p => supranesimais.add(p.darbuotojas));
   }
@@ -957,7 +875,7 @@ const Pranesimai = {
   },
 
   galima() {
-    return LIVE && "serviceWorker" in navigator && "PushManager" in window && CFG.vapidPublic;
+    return "serviceWorker" in navigator && "PushManager" in window && CFG.vapidPublic;
   },
 
   async busena() {
@@ -1008,7 +926,7 @@ const Pranesimai = {
 
   /* siunčiama tik tada, kai tai tikrai svarbu */
   async siusti(uzduotis_id, priezastis, kam) {
-    if (!LIVE || !Seansas.adminas()) return;
+    if (!Seansas.adminas()) return;
     try {
       const { data, error } = await Duomenys.sb.functions.invoke("pranesimai", {
         body: { uzduotis_id, priezastis, kam: kam || null }
@@ -1096,7 +1014,6 @@ function rodytiPrisijungima(klaida) {
   $("#programa").style.display = "none";
   $("#prisijungimas").style.display = "flex";
   $("#pj-klaida").textContent = klaida || "";
-  $("#pj-demo").style.display = LIVE ? "none" : "block";
 }
 
 async function bandytiPrisijungti() {
@@ -1250,17 +1167,19 @@ document.addEventListener("visibilitychange", async () => {
   if (d === paskutineDienosPatikra) return;
   paskutineDienosPatikra = d;
   const n = await Duomenys.uzdarytiBudejimus();
-  if (LIVE && n) await Duomenys.perkrauti();
+  if (n) await Duomenys.perkrauti();
   piesti();
 });
 
 /* ---------- paleidimas ---------- */
 (async function start() {
   temaPradzia();
-  const l = $("#live");
-  l.innerHTML = LIVE
-    ? `<span class="dot" title="Realus laikas"></span><span class="live-txt">Realus laikas</span>`
-    : `<span class="dot demo" title="Demonstracinis režimas"></span><span class="live-txt">Demonstracinis režimas</span>`;
+  $("#live").innerHTML =
+    `<span class="dot" title="Realus laikas"></span><span class="live-txt">Realus laikas</span>`;
+  if (!SUKONFIGURUOTA) {
+    rodytiPrisijungima("Programėlė nesukonfigūruota — nėra duomenų bazės adreso");
+    return;
+  }
   await Duomenys.start(z => { if (Seansas.as) { piesti(); toast(z); } });
   const yra = await Seansas.atkurti();
   if (yra) await paleistiPrograma(); else rodytiPrisijungima();

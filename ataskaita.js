@@ -23,11 +23,6 @@ const Ataskaita = {
     this.menuo = m || this.menuo || this.siandienosMenuo();
     const { pirma, paskutine } = this.ribos(this.menuo);
 
-    if (!LIVE) {
-      const u = Duomenys.uzduotys.filter(x => x.data >= pirma && x.data <= paskutine);
-      this.duomenys = { uzduotys: u, istorija: [] };
-      return;
-    }
     const { data: u } = await Duomenys.sb.from("uzduotys").select("*")
       .gte("data", pirma).lte("data", paskutine);
     const ids = (u || []).map(x => x.id);

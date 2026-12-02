@@ -402,8 +402,7 @@ function budejimuKortele(diena) {
 
   if (!irasai.length && !seni.length) return "";
 
-  const visiIvykdyti = diena < TODAY
-    && irasai.every(u => u.busena === "atlikta");
+  const visiIvykdyti = diena < TODAY;
 
   const eilute = (laikas, tekstas, kas, id, baigta) => `
     <div class="budejimo-eilute${baigta ? " ivykdyta" : ""}">
@@ -429,7 +428,7 @@ function budejimuKortele(diena) {
           </div>
         </div>
         <div class="budejimu-sarasas">
-          ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id, u.busena === "atlikta")).join("")}
+          ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id, u.busena === "atlikta" || u.data < TODAY)).join("")}
           ${seni.map(x => eilute(null, x, null, null, diena < TODAY)).join("")}
         </div>
       </article>

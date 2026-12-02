@@ -177,6 +177,7 @@ const Duomenys = {
         const saved = localStorage.getItem("mkc-darbai");
         this.uzduotys = saved ? JSON.parse(saved) : seed();
       } catch (e) { this.uzduotys = seed(); }
+      await this.uzdarytiBudejimus();
       // demo režime pakeitimai keliauja tarp atvertų kortelių tame pačiame įrenginyje
       try {
         this.kanalas = new BroadcastChannel("mkc-darbai");
@@ -193,6 +194,7 @@ const Duomenys = {
     if (!LIVE || this.gyvai) return;
     this.gyvai = true;
     await this.darbuotojai();
+    await this.uzdarytiBudejimus();
     await this.perkrauti();
     this.sb.channel("uzduotys-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "uzduotys" }, p => {
@@ -208,6 +210,25 @@ const Duomenys = {
       .select("id, vardas, aktyvus").order("vardas");
     if (data) ZMONES = data.filter(d => d.aktyvus !== false)
       .map(d => ({ id: d.id, vardas: d.vardas }));
+  },
+
+  /* pasibaigusios dienos budėjimai automatiškai tampa įvykdyti */
+  async uzdarytiBudejimus() {
+    const sianden = iso(new Date());
+    if (LIVE) {
+      const { data, error } = await this.sb.rpc("uzdaryti_budejimus");
+      return error ? 0 : (data || 0);
+    }
+    let n = 0;
+    this.uzduotys = this.uzduotys.map(u => {
+      if (yraBudejimas(u) && u.data < sianden && u.busena !== "atlikta") {
+        n++;
+        return { ...u, busena: "atlikta", atlikta_data: u.data };
+      }
+      return u;
+    });
+    if (n) { try { localStorage.setItem("mkc-darbai", JSON.stringify(this.uzduotys)); } catch (e) {} }
+    return n;
   },
 
   async perkrauti() {
@@ -381,10 +402,14 @@ function budejimuKortele(diena) {
 
   if (!irasai.length && !seni.length) return "";
 
-  const eilute = (laikas, tekstas, kas, id) => `
-    <div class="budejimo-eilute">
+  const visiIvykdyti = diena < TODAY
+    && irasai.every(u => u.busena === "atlikta");
+
+  const eilute = (laikas, tekstas, kas, id, baigta) => `
+    <div class="budejimo-eilute${baigta ? " ivykdyta" : ""}">
       <div class="be-tekstas">
         ${laikas ? `<b>${String(laikas).slice(0,5)}</b> ` : ""}${esc(tekstas)}
+        ${baigta ? `<span class="be-zyme">✓ įvykdyta</span>` : ""}
         ${kas && kas.length
           ? `<div class="be-kas">Budi: ${kas.map(x => esc(pavardeSuRaide(x))).join(", ")}</div>`
           : `<div class="be-kas be-nera">Budintis nepaskirtas</div>`}
@@ -397,15 +422,15 @@ function budejimuKortele(diena) {
 
   return `
     <section class="group">
-      <article class="card budejimas">
+      <article class="card budejimas${visiIvykdyti ? " uzdaryta" : ""}">
         <div class="chead">
           <div style="flex:1">
-            <div class="ctitle">BUDĖJIMAS</div>
+            <div class="ctitle">BUDĖJIMAS${visiIvykdyti ? " — įvykdyta" : ""}</div>
           </div>
         </div>
         <div class="budejimu-sarasas">
-          ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id)).join("")}
-          ${seni.map(x => eilute(null, x, null, null)).join("")}
+          ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id, u.busena === "atlikta")).join("")}
+          ${seni.map(x => eilute(null, x, null, null, diena < TODAY)).join("")}
         </div>
       </article>
     </section>`;
@@ -1216,6 +1241,18 @@ document.addEventListener("input", e => {
   if (_id === "np-vardas")
     $("#np-prisijungimas").textContent = e.target.value.trim()
       ? prisijungimoVardas(e.target.value) : "—";
+});
+
+/* pasikeitus dienai (programėlė lieka atverta per naktį) — uždaryti vakarykščius budėjimus */
+let paskutineDienosPatikra = TODAY;
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || !Seansas.as) return;
+  const d = iso(new Date());
+  if (d === paskutineDienosPatikra) return;
+  paskutineDienosPatikra = d;
+  const n = await Duomenys.uzdarytiBudejimus();
+  if (LIVE && n) await Duomenys.perkrauti();
+  piesti();
 });
 
 /* ---------- paleidimas ---------- */

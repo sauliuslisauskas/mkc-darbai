@@ -1,7 +1,7 @@
 /* MKC darbai — service worker.
    Programėlės kiautas laikomas atmintyje, kad atsidarytų iškart ir be ryšio;
    duomenys VISADA imami iš tinklo, kad nematytum pasenusio sąrašo. */
-const CACHE = "mkc-darbai-v5";
+const CACHE = "mkc-darbai-v6";
 const SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./config.js",
                "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 

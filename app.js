@@ -1174,6 +1174,12 @@ document.addEventListener("visibilitychange", async () => {
 /* ---------- paleidimas ---------- */
 (async function start() {
   temaPradzia();
+  // kalėdinė kepurėlė ant ženklo — gruodį ir iki sausio 7 d.; vėliau įprastas ženklas
+  try {
+    const d = new Date(), m = d.getMonth() + 1;
+    if (!(m === 12 || (m === 1 && d.getDate() <= 7)))
+      document.querySelectorAll("img.mark").forEach(i => { i.src = "zenklas-be-kepures.svg"; });
+  } catch (e) {}
   $("#live").innerHTML =
     `<span class="dot" title="Realus laikas"></span><span class="live-txt">Realus laikas</span>`;
   if (!SUKONFIGURUOTA) {

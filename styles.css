@@ -295,11 +295,11 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
   box-shadow:0 4px 14px rgba(0,0,0,.18)
 }
 
-/* orai budėjimo kortelėje */
+/* orai — rodomi kiekvieną dieną po antrašte */
 .orai:empty{display:none}
 .orai{
   display:flex;align-items:center;gap:9px;flex-wrap:wrap;
-  margin-top:9px;padding:8px 11px;border-radius:10px;
+  margin:0 0 14px;padding:9px 12px;border-radius:12px;
   background:rgba(0,0,0,.2);border:1.5px solid rgba(255,255,255,.5);
   box-shadow:0 2px 10px rgba(0,0,0,.18);
   color:#fff;font-size:13px

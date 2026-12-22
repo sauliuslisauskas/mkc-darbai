@@ -359,7 +359,6 @@ function budejimuKortele(diena) {
           ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id, u.busena === "atlikta" || u.data < TODAY)).join("")}
           ${seni.map(x => eilute(null, x, null, null, diena < TODAY)).join("")}
         </div>
-        <div class="orai" id="orai-vieta"></div>
       </article>
     </section>`;
 }
@@ -478,6 +477,7 @@ function koordinatoriausVaizdas() {
       <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
       <button class="btn ghost budejimo-mygtukas" id="naujas-budejimas">+ Budėjimas</button>
     </div>
+    <div class="orai" id="orai-vieta"></div>
     ${vel.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
         <span>⚠</span><span class="sp"><b>${vel.length}</b> neatlikti darbai iš praėjusių dienų</span>
       </div>` : ""}
@@ -505,6 +505,7 @@ function darbuotojoVaizdas() {
       <span class="sp"></span>
       <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
     </div>
+    <div class="orai" id="orai-vieta"></div>
     ${pavėlavę.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
         <span>⚠</span><span class="sp">Turi <b>${pavėlavę.length}</b> neatliktus darbus iš praėjusių dienų</span>
       </div>

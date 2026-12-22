@@ -316,6 +316,9 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
   padding:2px 8px;border-radius:999px
 }
 .o-smulk{color:rgba(255,255,255,.82);font-size:12.5px}
+.o-saule{color:rgba(255,255,255,.82);font-size:12.5px;white-space:nowrap}
+.o-krit{background:rgba(255,255,255,.26)}
+.o-stiprus{font-weight:800;color:#fff;text-decoration:underline;text-underline-offset:2px}
 .o-mygtukas{
   margin-left:auto;font-size:12px;font-weight:600;color:#fff;
   background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);

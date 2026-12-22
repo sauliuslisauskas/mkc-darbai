@@ -603,6 +603,29 @@ function toast(txt) {
 
 
 /* =======================================================================
+   SAULĖ — tekėjimas, laida ir dienos ilgumas (skaičiuojama vietoje)
+   ===================================================================== */
+function saulesLaikai(isoStr, lat, lon) {
+  const R = Math.PI / 180;
+  const d = new Date(isoStr + "T12:00:00Z");
+  const JD = d.getTime() / 86400000 + 2440587.5;
+  const n = Math.round(JD - 2451545.0 + 0.0008);
+  const Jz = n + 0.0009 - lon / 360;                     // vidurdienio artinys (rytų ilguma teigiama)
+  const M = (357.5291 + 0.98560028 * Jz) % 360;
+  const C = 1.9148 * Math.sin(M * R) + 0.02 * Math.sin(2 * M * R) + 0.0003 * Math.sin(3 * M * R);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const Jtr = 2451545.0 + Jz + 0.0053 * Math.sin(M * R) - 0.0069 * Math.sin(2 * L * R);
+  const dek = Math.asin(Math.sin(L * R) * Math.sin(23.4397 * R));
+  const cosw = (Math.sin(-0.833 * R) - Math.sin(lat * R) * Math.sin(dek))
+             / (Math.cos(lat * R) * Math.cos(dek));
+  if (cosw > 1 || cosw < -1) return null;                // poliarinė diena ar naktis
+  const w = Math.acos(cosw) / R;
+  const kada = J => new Date((J - 2440587.5) * 86400000);
+  const teka = kada(Jtr - w / 360), leidziasi = kada(Jtr + w / 360);
+  return { teka, leidziasi, trukme: Math.round((leidziasi - teka) / 60000) };
+}
+
+/* =======================================================================
    ORAI — pirmiausia Lietuvos hidrometeorologijos tarnyba (api.meteo.lt),
    nepavykus — Open-Meteo. Pagal numatymą Marijampolė; darbuotojas gali
    perjungti į savo buvimo vietą.
@@ -690,13 +713,18 @@ const Orai = {
       const diena = iso(laikas);
       const val = pad(laikas.getHours());
       const x = dienos[diena] || (dienos[diena] = {
-        min: Infinity, max: -Infinity, krit: 0, vejas: 0, kodas: null, valandos: {}
+        min: Infinity, max: -Infinity, krit: 0, vejas: 0, gusis: 0, kodas: null, valandos: {}
       });
       const temp = t.airTemperature;
       if (typeof temp === "number") { x.min = Math.min(x.min, temp); x.max = Math.max(x.max, temp); }
       if (typeof t.totalPrecipitation === "number") x.krit += t.totalPrecipitation;
       if (typeof t.windSpeed === "number") x.vejas = Math.max(x.vejas, t.windSpeed);
-      x.valandos[val] = { t: temp, kodas: t.conditionCode };
+      if (typeof t.windGust === "number") x.gusis = Math.max(x.gusis, t.windGust);
+      x.valandos[val] = {
+        t: temp, kodas: t.conditionCode,
+        juntama: t.feelsLikeTemperature,
+        krit: t.totalPrecipitation
+      };
       // dienos ženklas imamas pagal vidurdienį
       const h = laikas.getHours();
       if (h >= 12 && h <= 14) { x.kodas = t.conditionCode; x.vidurdienis = true; }
@@ -729,6 +757,8 @@ const Orai = {
       const res = {
         t: o.airTemperature,
         kodas: o.conditionCode,
+        juntama: typeof o.feelsLikeTemperature === "number" ? o.feelsLikeTemperature : null,
+        gusis: typeof o.windGust === "number" ? o.windGust : null,
         vejas: typeof o.windSpeed === "number" ? o.windSpeed : null,
         laikas: new Date(String(o.observationTimeUtc).replace(" ", "T") + "Z"),
         stotis: st.name
@@ -741,8 +771,10 @@ const Orai = {
   /* ---------- atsarginis šaltinis ---------- */
   async openMeteo(v) {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${v.lat}&longitude=${v.lon}`
-      + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max`
-      + `&hourly=temperature_2m,weather_code&timezone=Europe%2FVilnius&forecast_days=10`;
+      + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,`
+      + `wind_speed_10m_max,wind_gusts_10m_max`
+      + `&hourly=temperature_2m,weather_code,apparent_temperature,precipitation`
+      + `&timezone=Europe%2FVilnius&forecast_days=10`;
     const r = await fetch(u);
     if (!r.ok) throw new Error("open-meteo");
     const d = await r.json();
@@ -753,6 +785,7 @@ const Orai = {
         max: d.daily.temperature_2m_max[i],
         krit: d.daily.precipitation_sum[i] || 0,
         vejas: (d.daily.wind_speed_10m_max[i] || 0) / 3.6,
+        gusis: ((d.daily.wind_gusts_10m_max || [])[i] || 0) / 3.6,
         kodas: "wmo" + d.daily.weather_code[i],
         valandos: {}
       };
@@ -760,8 +793,12 @@ const Orai = {
     (d.hourly && d.hourly.time || []).forEach((t, i) => {
       const [diena, hhmm] = t.split("T");
       if (dienos[diena])
-        dienos[diena].valandos[hhmm.slice(0, 2)] =
-          { t: d.hourly.temperature_2m[i], kodas: "wmo" + d.hourly.weather_code[i] };
+        dienos[diena].valandos[hhmm.slice(0, 2)] = {
+          t: d.hourly.temperature_2m[i],
+          kodas: "wmo" + d.hourly.weather_code[i],
+          juntama: (d.hourly.apparent_temperature || [])[i],
+          krit: (d.hourly.precipitation || [])[i]
+        };
     });
     return { saltinis: "Open-Meteo", vieta: v.sava ? "mano vieta" : MKC_VIETA.pav, dienos };
   },
@@ -815,6 +852,28 @@ const Orai = {
   sk(x, po) { return (Math.round(x * (po ? 10 : 1)) / (po ? 10 : 1)).toFixed(po ? 1 : 0).replace(".", ","); },
   temp(x) { const n = Math.round(x); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "°"; },
 
+  /* artimiausių valandų krituliai iš valandinės prognozės */
+  artimiausiKrituliai(d, nuo) {
+    const vals = Object.keys(d.valandos).sort().filter(v => Number(v) >= nuo);
+    let pr = null, pb = null; const kodai = [];
+    for (const v of vals) {
+      const h = d.valandos[v];
+      const kiek = typeof h.krit === "number" ? h.krit : 0;
+      if (kiek > 0.1) { if (pr === null) pr = Number(v); pb = Number(v); kodai.push(h.kodas || ""); }
+      else if (pr !== null) break;
+    }
+    if (pr === null) return null;
+    const t = kodai.join(" ");
+    const tipas = /snow|wmo71|wmo73|wmo75|wmo77|wmo85|wmo86/.test(t) ? "sniegas"
+      : /sleet/.test(t) ? "šlapdriba" : "lietus";
+    const dabar = Number(nuo);
+    return pr <= dabar
+      ? `${tipas} iki ${pad(pb + 1)} val.`
+      : `${pad(pr)}–${pad(pb + 1)} val. ${tipas}`;
+  },
+
+  hhmm(d) { return `${pad(d.getHours())}:${pad(d.getMinutes())}`; },
+
   /* ---------- piešimas ---------- */
   perpiesti() {
     if (!document.getElementById("orai-vieta")) return;
@@ -848,9 +907,14 @@ const Orai = {
       vieta.style.background = this.spalva(tSpalvai) || "";
 
       const vejas = dabar && dabar.vejas !== null ? dabar.vejas : d.vejas;
-      const kada = dabar && dabar.laikas
-        ? `${pad(dabar.laikas.getHours())}:${pad(dabar.laikas.getMinutes())}`
-        : "";
+      const gusis = dabar && dabar.gusis ? dabar.gusis : d.gusis;
+      const juntama = dabar && typeof dabar.juntama === "number"
+        ? dabar.juntama
+        : (siandien && d.valandos[pad(new Date().getHours())]
+            ? d.valandos[pad(new Date().getHours())].juntama : null);
+      const kada = dabar && dabar.laikas ? this.hhmm(dabar.laikas) : "";
+      const krit = siandien ? this.artimiausiKrituliai(d, new Date().getHours()) : null;
+      const sl = saulesLaikai(diena, v.lat, v.lon);
 
       vieta.innerHTML = `
         <span class="o-zenklas">${z}</span>
@@ -858,10 +922,17 @@ const Orai = {
           ? `<span class="o-t">${this.temp(dabar.t)}</span><span class="o-dabar">dabar</span>`
           : `<span class="o-t">${this.temp(d.min)} … ${this.temp(d.max)}</span>`}
         <span class="o-ap">${ap}</span>
+        ${typeof juntama === "number" && Math.abs(juntama - (dabar ? dabar.t : d.max)) >= 1
+          ? `<span class="o-val">juntama ${this.temp(juntama)}</span>` : ""}
         ${dabar ? `<span class="o-val">parą ${this.temp(d.min)} … ${this.temp(d.max)}</span>` : ""}
+        ${krit ? `<span class="o-val o-krit">${esc(krit)}</span>` : ""}
         <span class="o-smulk">vėjas ${this.sk(vejas)} m/s${
-          d.krit > 0.05 ? `, krituliai ${this.sk(d.krit, 1)} mm` : ""} · ${p.saltinis}${
-          kada ? " " + kada : ""}</span>
+          gusis && gusis > vejas + 1
+            ? `, <span class="${gusis >= 14 ? "o-stiprus" : ""}">gūsiai ${this.sk(gusis)} m/s</span>`
+            : ""}${!siandien && d.krit > 0.05 ? `, krituliai ${this.sk(d.krit, 1)} mm` : ""}</span>
+        ${sl ? `<span class="o-saule">☀ ${this.hhmm(sl.teka)} – ${this.hhmm(sl.leidziasi)} ·
+          diena ${Math.floor(sl.trukme / 60)} val. ${sl.trukme % 60} min.</span>` : ""}
+        <span class="o-smulk">${p.saltinis}${kada ? " " + kada : ""}</span>
         <button class="o-mygtukas" id="orai-geo" title="Perjungti tarp Marijampolės ir savo buvimo vietos">
           📍 ${esc(p.vieta)}
         </button>`;

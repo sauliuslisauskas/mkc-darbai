@@ -225,7 +225,8 @@ const S = {
   filtras: "",                     // atsakingo filtras
   rodytiAtliktus: false,
   dienos: 45,                      // kiek dienų į priekį juostoje (auginama slenkant)
-  dienuAtgal: null,                // kiek dienų atgal (administratoriui — nuo mėnesio 1 d.)
+  dienuAtgal: null,                // kiek dienų atgal juostoje
+  visasMenuo: false,               // administratoriaus perjungiklis: visos mėnesio dienos
   slinktis: 0                      // juostos padėtis, kad nenušoktų perpiešus
 };
 
@@ -363,14 +364,13 @@ function grupe(pav, sarasas, kaip, alert) {
 }
 
 /* ---------- vaizdai ---------- */
-/* nuo kada pradedama juosta: administratorius mato visą šį mėnesį,
-   darbuotojas — tik vieną praėjusią dieną */
+/* nuo kada pradedama juosta: visiems — viena praėjusi diena;
+   administratorius mygtuku gali atverti visas mėnesio dienas */
 function juostosPradzia() {
+  if (!Seansas.adminas() || !S.visasMenuo) return -1;
   if (S.dienuAtgal !== null) return S.dienuAtgal;
-  if (!Seansas.adminas()) { S.dienuAtgal = -1; return -1; }
   const dt = new Date(TODAY + "T12:00:00");
-  const skirtumas = -(dt.getDate() - 1);
-  S.dienuAtgal = Math.min(-1, skirtumas);
+  S.dienuAtgal = Math.min(-1, -(dt.getDate() - 1));
   return S.dienuAtgal;
 }
 
@@ -398,8 +398,14 @@ function dienuMygtukai() {
 }
 
 function dienuJuosta() {
+  const jungiklis = Seansas.adminas()
+    ? `<button class="arrow menuo${S.visasMenuo ? " on" : ""}" id="men-jungiklis"
+         title="${S.visasMenuo ? "Rodyti nuo šiandien" : "Rodyti visas mėnesio dienas"}"
+         aria-pressed="${S.visasMenuo}">MĖN</button>`
+    : "";
   return `
     <div class="strip">
+      ${jungiklis}
       <button class="arrow" data-slinkti="-1" aria-label="Ankstesnės dienos">‹</button>
       <div class="daystrip" id="juosta">${dienuMygtukai()}</div>
       <button class="arrow" data-slinkti="1" aria-label="Vėlesnės dienos">›</button>
@@ -425,7 +431,7 @@ function tvarkytiJuosta(sokti) {
       j.scrollLeft = pad;
     }
     // administratorius gali slinkti ir atgal — į praėjusius mėnesius
-    if (Seansas.adminas() && j.scrollLeft < 300 && S.dienuAtgal > -400) {
+    if (Seansas.adminas() && S.visasMenuo && j.scrollLeft < 300 && S.dienuAtgal > -400) {
       const plotisPries = j.scrollWidth;
       S.dienuAtgal -= 30;
       const pad = j.scrollLeft;
@@ -500,7 +506,7 @@ function darbuotojoVaizdas() {
   `;
 }
 
-function piesti() {
+function piesti(sokti) {
   const admin = Seansas.adminas();
   if (S.vaizdas === "naudotojai" && admin) { piestiNaudotojus(); return; }
   if (S.vaizdas === "ataskaita" && admin) { piestiAtaskaita(); return; }
@@ -517,7 +523,7 @@ function piesti() {
     m.title = b === "ijungta" ? "Pranešimai įjungti" : "Įjungti pranešimus į telefoną";
     m.dataset.busena = b;
   });
-  tvarkytiJuosta(false);
+  tvarkytiJuosta(!!sokti);
 }
 
 /* ---------- darbuotojų paskyros (tik administratoriui) ---------- */
@@ -592,6 +598,15 @@ document.addEventListener("click", async e => {
   const _id = _b ? _b.id : (e.target.id || "");
   const d = e.target.closest("[data-diena]");
   if (d) { S.diena = d.dataset.diena; piesti(); return; }
+
+  if (_id === "men-jungiklis") {
+    S.visasMenuo = !S.visasMenuo;
+    S.dienuAtgal = null;
+    S.slinktis = 0;
+    // įjungus — juosta atveriama nuo mėnesio pradžios; išjungus — grįžtama prie šiandienos
+    piesti(!S.visasMenuo);
+    return;
+  }
 
   const sl = e.target.closest("[data-slinkti]");
   if (sl) {
@@ -1058,7 +1073,8 @@ async function paleistiPrograma() {
   $("#programa").style.display = "block";
   S.role = Seansas.adminas() ? "koordinatorius" : Seansas.as.darbuotojas;
   S.vaizdas = "darbai";
-  S.dienuAtgal = null;   // juosta perskaičiuojama pagal naują rolę
+  S.visasMenuo = false;  // juosta pradedama kaip darbuotojams — nuo šiandien
+  S.dienuAtgal = null;
   S.slinktis = 0;
   const z = Seansas.as.darbuotojas && zmogus(Seansas.as.darbuotojas);
   $("#kas-prisijunges").innerHTML =

@@ -611,7 +611,9 @@ const MKC_VIETA = { lat: 54.5591, lon: 23.3543, pav: "Marijampolė" };
 
 const Orai = {
   talpykla: {},        // paruošta prognozė pagal vietą
+  dabarTalpykla: {},   // paskutiniai stoties matavimai
   vietos: null,        // meteo.lt vietovių sąrašas
+  stotys: null,        // meteo.lt stočių sąrašas
 
   /* ---------- vieta ---------- */
   pasirinkimas() {
@@ -645,7 +647,7 @@ const Orai = {
   async prognoze(v) {
     const raktas = `${v.lat},${v.lon}`;
     const t = this.talpykla[raktas];
-    if (t && Date.now() - t.laikas < 1800000) return t.p;
+    if (t && Date.now() - t.laikas < 540000) return t.p;   // 9 min.
     let p = null;
     try { p = await this.meteoLt(v); } catch (e) { p = null; }
     if (!p) p = await this.openMeteo(v);
@@ -703,6 +705,37 @@ const Orai = {
     for (const k in dienos) if (dienos[k].min === Infinity) delete dienos[k];
     if (!Object.keys(dienos).length) throw new Error("tuščia prognozė");
     return { saltinis: "Meteo.lt", vieta: p.name, dienos };
+  },
+
+  /* dabartiniai matavimai iš artimiausios meteorologijos stoties */
+  async dabartiniai(v) {
+    const raktas = `${v.lat},${v.lon}`;
+    const t = this.dabarTalpykla[raktas];
+    if (t && Date.now() - t.laikas < 300000) return t.o;   // 5 min.
+    try {
+      if (!this.stotys) {
+        const r = await fetch("https://api.meteo.lt/v1/stations");
+        if (!r.ok) return null;
+        this.stotys = await r.json();
+      }
+      const st = this.artimiausia(v, this.stotys);
+      if (!st) return null;
+      const r2 = await fetch(`https://api.meteo.lt/v1/stations/${st.code}/observations/latest`);
+      if (!r2.ok) return null;
+      const d = await r2.json();
+      const tinka = (d.observations || []).filter(o => typeof o.airTemperature === "number");
+      const o = tinka[tinka.length - 1];
+      if (!o) return null;
+      const res = {
+        t: o.airTemperature,
+        kodas: o.conditionCode,
+        vejas: typeof o.windSpeed === "number" ? o.windSpeed : null,
+        laikas: new Date(String(o.observationTimeUtc).replace(" ", "T") + "Z"),
+        stotis: st.name
+      };
+      this.dabarTalpykla[raktas] = { laikas: Date.now(), o: res };
+      return res;
+    } catch (e) { return null; }
   },
 
   /* ---------- atsarginis šaltinis ---------- */
@@ -785,42 +818,50 @@ const Orai = {
   /* ---------- piešimas ---------- */
   perpiesti() {
     if (!document.getElementById("orai-vieta")) return;
-    const b = Duomenys.uzduotys
-      .filter(u => yraBudejimas(u) && u.data === S.diena && u.laikas)
-      .sort((x, y) => String(x.laikas).localeCompare(String(y.laikas)))[0];
-    this.atnaujinti(S.diena, b ? b.laikas : null);
+    this.atnaujinti(S.diena);
   },
 
-  async atnaujinti(diena, laikas) {
+  async atnaujinti(diena) {
     const vieta = document.getElementById("orai-vieta");
     if (!vieta) return;
+    this.paleistiLaikmati();
     try {
       const v = await this.vieta();
       const p = await this.prognoze(v);
       const d = p.dienos[diena];
       if (!d) { vieta.innerHTML = ""; vieta.style.background = ""; return; }
-      const [z, ap] = this.zenklas(d.kodas);
 
-      let valanda = "";
-      let tSpalvai = d.max;
-      if (laikas) {
-        const h = d.valandos[String(laikas).slice(0, 2)];
-        if (h && typeof h.t === "number") {
-          const [z2] = this.zenklas(h.kodas);
-          valanda = `<span class="o-val">${String(laikas).slice(0, 5)} — ${this.temp(h.t)} ${z2}</span>`;
-          tSpalvai = h.t;   // budėjimo valandos temperatūra svarbesnė už paros
+      const siandien = diena === iso(new Date());
+      let dabar = null;
+      if (siandien) {
+        dabar = await this.dabartiniai(v);
+        if (!dabar) {
+          // nėra matavimų — imama šios valandos prognozė
+          const h = d.valandos[pad(new Date().getHours())];
+          if (h && typeof h.t === "number")
+            dabar = { t: h.t, kodas: h.kodas, vejas: null, laikas: new Date() };
         }
       }
-      const fonas = this.spalva(tSpalvai);
-      vieta.style.background = fonas || "";
+
+      const [z, ap] = this.zenklas(dabar && dabar.kodas ? dabar.kodas : d.kodas);
+      const tSpalvai = dabar ? dabar.t : d.max;
+      vieta.style.background = this.spalva(tSpalvai) || "";
+
+      const vejas = dabar && dabar.vejas !== null ? dabar.vejas : d.vejas;
+      const kada = dabar && dabar.laikas
+        ? `${pad(dabar.laikas.getHours())}:${pad(dabar.laikas.getMinutes())}`
+        : "";
 
       vieta.innerHTML = `
         <span class="o-zenklas">${z}</span>
-        <span class="o-t">${this.temp(d.min)} … ${this.temp(d.max)}</span>
+        ${dabar
+          ? `<span class="o-t">${this.temp(dabar.t)}</span><span class="o-dabar">dabar</span>`
+          : `<span class="o-t">${this.temp(d.min)} … ${this.temp(d.max)}</span>`}
         <span class="o-ap">${ap}</span>
-        ${valanda}
-        <span class="o-smulk">vėjas ${this.sk(d.vejas)} m/s${
-          d.krit > 0.05 ? `, krituliai ${this.sk(d.krit, 1)} mm` : ""} · ${p.saltinis}</span>
+        ${dabar ? `<span class="o-val">parą ${this.temp(d.min)} … ${this.temp(d.max)}</span>` : ""}
+        <span class="o-smulk">vėjas ${this.sk(vejas)} m/s${
+          d.krit > 0.05 ? `, krituliai ${this.sk(d.krit, 1)} mm` : ""} · ${p.saltinis}${
+          kada ? " " + kada : ""}</span>
         <button class="o-mygtukas" id="orai-geo" title="Perjungti tarp Marijampolės ir savo buvimo vietos">
           📍 ${esc(p.vieta)}
         </button>`;
@@ -828,6 +869,15 @@ const Orai = {
       vieta.innerHTML = "";
       vieta.style.background = "";
     }
+  },
+
+  /* orai patys atsinaujina kas 10 min., taip pat grįžus į programėlę */
+  paleistiLaikmati() {
+    if (this.laikmatis) return;
+    this.laikmatis = setInterval(() => this.perpiesti(), 600000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") this.perpiesti();
+    });
   }
 };
 

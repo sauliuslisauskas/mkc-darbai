@@ -295,6 +295,28 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
   box-shadow:0 4px 14px rgba(0,0,0,.18)
 }
 
+/* orai budėjimo kortelėje */
+.orai:empty{display:none}
+.orai{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  margin-top:9px;padding:8px 11px;border-radius:10px;
+  background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.28);
+  color:#fff;font-size:13px
+}
+.o-zenklas{font-size:17px;line-height:1}
+.o-t{font-weight:800;font-size:14.5px}
+.o-ap{font-weight:600}
+.o-val{
+  font-weight:700;background:rgba(255,255,255,.18);
+  padding:2px 8px;border-radius:999px
+}
+.o-smulk{color:rgba(255,255,255,.82);font-size:12.5px}
+.o-mygtukas{
+  margin-left:auto;font-size:12px;font-weight:600;color:#fff;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);
+  border-radius:999px;padding:3px 10px;white-space:nowrap
+}
+
 /* administratoriaus perjungiklis „visas mėnuo“ */
 .arrow.menuo{
   width:auto;min-width:44px;padding:0 10px;

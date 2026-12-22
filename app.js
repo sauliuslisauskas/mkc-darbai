@@ -359,6 +359,7 @@ function budejimuKortele(diena) {
           ${irasai.map(u => eilute(u.laikas, u.uzduotis, atsak(u), u.id, u.busena === "atlikta" || u.data < TODAY)).join("")}
           ${seni.map(x => eilute(null, x, null, null, diena < TODAY)).join("")}
         </div>
+        <div class="orai" id="orai-vieta"></div>
       </article>
     </section>`;
 }
@@ -532,6 +533,7 @@ function piesti(sokti) {
     m.dataset.busena = b;
   });
   tvarkytiJuosta(!!sokti);
+  Orai.perpiesti();
 }
 
 /* ---------- darbuotojų paskyros (tik administratoriui) ---------- */
@@ -598,6 +600,125 @@ function toast(txt) {
   setTimeout(() => el.remove(), 4500);
 }
 
+
+/* =======================================================================
+   ORAI — Open-Meteo (nemokama, be rakto). Pagal numatymą Marijampolė,
+   darbuotojas gali perjungti į savo buvimo vietą.
+   ===================================================================== */
+const MKC_VIETA = { lat: 54.5591, lon: 23.3543, pav: "Marijampolė" };
+
+const Orai = {
+  talpykla: {},
+
+  /* kurią vietą naudoti: įrašytas pasirinkimas arba Marijampolė */
+  pasirinkimas() {
+    try {
+      const s = JSON.parse(localStorage.getItem("mkc-orai") || "null");
+      if (s && s.rezimas) return s;
+    } catch (e) {}
+    return { rezimas: "mkc" };
+  },
+  irasyti(s) { try { localStorage.setItem("mkc-orai", JSON.stringify(s)); } catch (e) {} },
+
+  async vieta() {
+    const p = this.pasirinkimas();
+    if (p.rezimas !== "geo") return MKC_VIETA;
+    const koord = await new Promise(ok => {
+      if (!navigator.geolocation) return ok(null);
+      navigator.geolocation.getCurrentPosition(
+        poz => ok({ lat: +poz.coords.latitude.toFixed(3), lon: +poz.coords.longitude.toFixed(3), pav: "mano vieta" }),
+        () => ok(null),
+        { timeout: 8000, maximumAge: 1800000 });
+    });
+    if (koord) { this.irasyti({ rezimas: "geo", ...koord }); return koord; }
+    if (p.lat) return { lat: p.lat, lon: p.lon, pav: "mano vieta" };
+    return MKC_VIETA;
+  },
+
+  async duomenys(v) {
+    const raktas = `${v.lat},${v.lon}`;
+    const t = this.talpykla[raktas];
+    if (t && Date.now() - t.laikas < 1800000) return t.d;
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${v.lat}&longitude=${v.lon}`
+      + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max`
+      + `&hourly=temperature_2m,weather_code&timezone=Europe%2FVilnius&forecast_days=10`;
+    const r = await fetch(u);
+    if (!r.ok) throw new Error("orai " + r.status);
+    const d = await r.json();
+    this.talpykla[raktas] = { laikas: Date.now(), d };
+    return d;
+  },
+
+  /* WMO kodai -> ženklas ir aprašymas lietuviškai */
+  kodas(k) {
+    const t = {
+      0:["☀️","giedra"], 1:["🌤️","beveik giedra"], 2:["⛅","debesuota su pragiedruliais"],
+      3:["☁️","debesuota"], 45:["🌫️","rūkas"], 48:["🌫️","šerkšnojantis rūkas"],
+      51:["🌦️","silpna dulksna"], 53:["🌦️","dulksna"], 55:["🌦️","tiršta dulksna"],
+      56:["🌧️","šąlanti dulksna"], 57:["🌧️","šąlanti dulksna"],
+      61:["🌦️","nedidelis lietus"], 63:["🌧️","lietus"], 65:["🌧️","smarkus lietus"],
+      66:["🌧️","šąlantis lietus"], 67:["🌧️","šąlantis lietus"],
+      71:["🌨️","nedidelis sniegas"], 73:["🌨️","sniegas"], 75:["❄️","smarkus sniegas"],
+      77:["🌨️","sniego kruopos"], 80:["🌦️","trumpas lietus"], 81:["🌧️","liūtis"],
+      82:["🌧️","smarki liūtis"], 85:["🌨️","sniego šuoras"], 86:["🌨️","smarkus sniego šuoras"],
+      95:["⛈️","perkūnija"], 96:["⛈️","perkūnija su kruša"], 99:["⛈️","perkūnija su kruša"]
+    };
+    return t[k] || ["🌡️", ""];
+  },
+
+  sk(x, po) {
+    return (Math.round(x * (po ? 10 : 1)) / (po ? 10 : 1)).toFixed(po ? 1 : 0).replace(".", ",");
+  },
+  temp(x) { const n = Math.round(x); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "°"; },
+
+  /* iškviečiama perpiešus vaizdą: pasiima tos dienos budėjimo laiką */
+  perpiesti() {
+    if (!document.getElementById("orai-vieta")) return;
+    const b = Duomenys.uzduotys
+      .filter(u => yraBudejimas(u) && u.data === S.diena && u.laikas)
+      .sort((x, y) => String(x.laikas).localeCompare(String(y.laikas)))[0];
+    this.atnaujinti(S.diena, b ? b.laikas : null);
+  },
+
+  /* įrašo orus į budėjimo kortelės vietą; klaidos tyliai praleidžiamos */
+  async atnaujinti(diena, laikas) {
+    const vieta = document.getElementById("orai-vieta");
+    if (!vieta) return;
+    try {
+      const v = await this.vieta();
+      const d = await this.duomenys(v);
+      const i = (d.daily && d.daily.time || []).indexOf(diena);
+      if (i < 0) { vieta.innerHTML = ""; return; }
+      const [z, ap] = this.kodas(d.daily.weather_code[i]);
+      const kr = d.daily.precipitation_sum[i];
+      const vej = d.daily.wind_speed_10m_max[i];
+
+      /* jei budėjimas turi laiką — ir tos valandos temperatūra */
+      let valanda = "";
+      if (laikas && d.hourly) {
+        const h = `${diena}T${String(laikas).slice(0, 2)}:00`;
+        const j = d.hourly.time.indexOf(h);
+        if (j >= 0) {
+          const [z2] = this.kodas(d.hourly.weather_code[j]);
+          valanda = `<span class="o-val">${String(laikas).slice(0, 5)} — ${this.temp(d.hourly.temperature_2m[j])} ${z2}</span>`;
+        }
+      }
+
+      vieta.innerHTML = `
+        <span class="o-zenklas">${z}</span>
+        <span class="o-t">${this.temp(d.daily.temperature_2m_min[i])} … ${this.temp(d.daily.temperature_2m_max[i])}</span>
+        <span class="o-ap">${ap}</span>
+        ${valanda}
+        <span class="o-smulk">vėjas ${this.sk(vej / 3.6)} m/s${kr > 0 ? `, krituliai ${this.sk(kr, 1)} mm` : ""}</span>
+        <button class="o-mygtukas" id="orai-geo" title="Imti orus pagal mano buvimo vietą">
+          ${v.pav === "mano vieta" ? "📍 mano vieta" : "📍 " + v.pav}
+        </button>`;
+    } catch (e) {
+      vieta.innerHTML = "";
+    }
+  }
+};
+
 /* =======================================================================
    ĮVYKIAI
    ===================================================================== */
@@ -606,6 +727,13 @@ document.addEventListener("click", async e => {
   const _id = _b ? _b.id : (e.target.id || "");
   const d = e.target.closest("[data-diena]");
   if (d) { S.diena = d.dataset.diena; piesti(); return; }
+
+  if (_id === "orai-geo") {
+    const p = Orai.pasirinkimas();
+    Orai.irasyti(p.rezimas === "geo" ? { rezimas: "mkc" } : { rezimas: "geo" });
+    Orai.perpiesti();
+    return;
+  }
 
   if (_id === "men-jungiklis") {
     S.visasMenuo = !S.visasMenuo;

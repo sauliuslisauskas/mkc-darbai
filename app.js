@@ -225,6 +225,7 @@ const S = {
   filtras: "",                     // atsakingo filtras
   rodytiAtliktus: false,
   dienos: 45,                      // kiek dienų į priekį juostoje (auginama slenkant)
+  dienuAtgal: null,                // kiek dienų atgal (administratoriui — nuo mėnesio 1 d.)
   slinktis: 0                      // juostos padėtis, kad nenušoktų perpiešus
 };
 
@@ -362,17 +363,32 @@ function grupe(pav, sarasas, kaip, alert) {
 }
 
 /* ---------- vaizdai ---------- */
+/* nuo kada pradedama juosta: administratorius mato visą šį mėnesį,
+   darbuotojas — tik vieną praėjusią dieną */
+function juostosPradzia() {
+  if (S.dienuAtgal !== null) return S.dienuAtgal;
+  if (!Seansas.adminas()) { S.dienuAtgal = -1; return -1; }
+  const dt = new Date(TODAY + "T12:00:00");
+  const skirtumas = -(dt.getDate() - 1);
+  S.dienuAtgal = Math.min(-1, skirtumas);
+  return S.dienuAtgal;
+}
+
 function dienuMygtukai() {
   let h = "";
-  for (let i = -1; i < S.dienos; i++) {
+  for (let i = juostosPradzia(); i < S.dienos; i++) {
     const d = pridetiDienas(TODAY, i);
     const dt = new Date(d + "T12:00:00");
+    const menPradzia = dt.getDate() === 1;
     const kiek = Duomenys.uzduotys.filter(u =>
       yraDarbas(u) && u.data === d && u.busena !== "atlikta" &&
       (Seansas.adminas() || atsak(u).includes(S.role))).length;
     const l = laisva(d);
     const zyme = kiek ? kiek + " d." : (l && l.svente ? esc(l.pavadinimas.split(" ")[0]) : "&nbsp;");
-    h += `<button class="day${d === TODAY ? " today" : ""}${l ? " off" : ""}" data-diena="${d}"
+    const menPav = MEN[dt.getMonth()].slice(0, 3).replace(/^./, c => c.toUpperCase());
+    h += `<button class="day${d === TODAY ? " today" : ""}${l ? " off" : ""}${
+            menPradzia ? " men-pradzia" : ""}${d < TODAY ? " praeita" : ""}" data-diena="${d}"
+            ${menPradzia ? `data-men="${menPav}"` : ""}
             aria-selected="${d === S.diena}" title="${l ? esc(l.pavadinimas) : ""}">
             <span>${SAVAITE[dt.getDay()]}</span><b>${dt.getDate()}</b>
             <em>${zyme}</em>
@@ -407,6 +423,15 @@ function tvarkytiJuosta(sokti) {
       const pad = j.scrollLeft;
       j.innerHTML = dienuMygtukai();
       j.scrollLeft = pad;
+    }
+    // administratorius gali slinkti ir atgal — į praėjusius mėnesius
+    if (Seansas.adminas() && j.scrollLeft < 300 && S.dienuAtgal > -400) {
+      const plotisPries = j.scrollWidth;
+      S.dienuAtgal -= 30;
+      const pad = j.scrollLeft;
+      j.innerHTML = dienuMygtukai();
+      j.scrollLeft = pad + (j.scrollWidth - plotisPries);
+      S.slinktis = j.scrollLeft;
     }
   };
 }
@@ -1033,6 +1058,8 @@ async function paleistiPrograma() {
   $("#programa").style.display = "block";
   S.role = Seansas.adminas() ? "koordinatorius" : Seansas.as.darbuotojas;
   S.vaizdas = "darbai";
+  S.dienuAtgal = null;   // juosta perskaičiuojama pagal naują rolę
+  S.slinktis = 0;
   const z = Seansas.as.darbuotojas && zmogus(Seansas.as.darbuotojas);
   $("#kas-prisijunges").innerHTML =
     `<span class="av">${inicialai(z ? z.vardas : "A A")}</span>

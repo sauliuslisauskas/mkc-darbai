@@ -36,6 +36,14 @@ function ilgaData(isoStr) {
   const d = new Date(isoStr + "T12:00:00");
   return `${MEN[d.getMonth()]} ${d.getDate()} d., ${["sekmadienis","pirmadienis","antradienis","trečiadienis","ketvirtadienis","penktadienis","šeštadienis"][d.getDay()]}`;
 }
+/* antraštės data: „Šiandien: gruodžio 22 d., antradienis“ */
+function antrasteData(isoStr) {
+  const pries = isoStr === TODAY ? "Šiandien: "
+    : isoStr === pridetiDienas(TODAY, 1) ? "Rytoj: "
+    : isoStr === pridetiDienas(TODAY, -1) ? "Vakar: " : "";
+  return pries + ilgaData(isoStr);
+}
+
 /* ---------- laisvos dienos ----------
    Komandos laisvadieniai: sekmadieniai ir pirmadieniai.
    Valstybės šventės: Darbo kodekso 123 str. 1 d. sąrašas
@@ -458,7 +466,7 @@ function koordinatoriausVaizdas() {
   return `
     ${dienuJuosta()}
     <div class="bar">
-      <h2>${ilgaData(S.diena)}
+      <h2>${antrasteData(S.diena)}
         ${laisva(S.diena)
           ? `<span class="laisva">${esc(laisva(S.diena).svente
               ? laisva(S.diena).pavadinimas
@@ -488,7 +496,7 @@ function darbuotojoVaizdas() {
   return `
     ${dienuJuosta()}
     <div class="bar">
-      <h2>${ilgaData(S.diena)}
+      <h2>${antrasteData(S.diena)}
         ${laisva(S.diena)
           ? `<span class="laisva">${esc(laisva(S.diena).svente
               ? laisva(S.diena).pavadinimas : "laisva diena")}</span>` : ""}

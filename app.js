@@ -602,15 +602,17 @@ function toast(txt) {
 
 
 /* =======================================================================
-   ORAI — Open-Meteo (nemokama, be rakto). Pagal numatymą Marijampolė,
-   darbuotojas gali perjungti į savo buvimo vietą.
+   ORAI — pirmiausia Lietuvos hidrometeorologijos tarnyba (api.meteo.lt),
+   nepavykus — Open-Meteo. Pagal numatymą Marijampolė; darbuotojas gali
+   perjungti į savo buvimo vietą.
    ===================================================================== */
 const MKC_VIETA = { lat: 54.5591, lon: 23.3543, pav: "Marijampolė" };
 
 const Orai = {
-  talpykla: {},
+  talpykla: {},        // paruošta prognozė pagal vietą
+  vietos: null,        // meteo.lt vietovių sąrašas
 
-  /* kurią vietą naudoti: įrašytas pasirinkimas arba Marijampolė */
+  /* ---------- vieta ---------- */
   pasirinkimas() {
     try {
       const s = JSON.parse(localStorage.getItem("mkc-orai") || "null");
@@ -623,55 +625,153 @@ const Orai = {
   async vieta() {
     const p = this.pasirinkimas();
     if (p.rezimas !== "geo") return MKC_VIETA;
-    const koord = await new Promise(ok => {
+    const k = await new Promise(ok => {
       if (!navigator.geolocation) return ok(null);
       navigator.geolocation.getCurrentPosition(
-        poz => ok({ lat: +poz.coords.latitude.toFixed(3), lon: +poz.coords.longitude.toFixed(3), pav: "mano vieta" }),
+        poz => ok({ lat: +poz.coords.latitude.toFixed(3), lon: +poz.coords.longitude.toFixed(3) }),
         () => ok(null),
         { timeout: 8000, maximumAge: 1800000 });
     });
-    if (koord) { this.irasyti({ rezimas: "geo", ...koord }); return koord; }
-    if (p.lat) return { lat: p.lat, lon: p.lon, pav: "mano vieta" };
+    if (k) { this.irasyti({ rezimas: "geo", ...k }); return { ...k, sava: true }; }
+    if (p.lat) return { lat: p.lat, lon: p.lon, sava: true };
     return MKC_VIETA;
   },
 
-  async duomenys(v) {
+  /* ---------- bendras pavidalas ---------- */
+  /* { saltinis, vieta, dienos: { "2026-12-22": { min, max, krit, vejas, kodas,
+       valandos: { "18": { t, kodas } } } } } */
+
+  async prognoze(v) {
     const raktas = `${v.lat},${v.lon}`;
     const t = this.talpykla[raktas];
-    if (t && Date.now() - t.laikas < 1800000) return t.d;
+    if (t && Date.now() - t.laikas < 1800000) return t.p;
+    let p = null;
+    try { p = await this.meteoLt(v); } catch (e) { p = null; }
+    if (!p) p = await this.openMeteo(v);
+    this.talpykla[raktas] = { laikas: Date.now(), p };
+    return p;
+  },
+
+  /* ---------- Lietuvos hidrometeorologijos tarnyba ---------- */
+  async meteoVietos() {
+    if (this.vietos) return this.vietos;
+    const r = await fetch("https://api.meteo.lt/v1/places");
+    if (!r.ok) throw new Error("meteo.lt vietovės");
+    this.vietos = await r.json();
+    return this.vietos;
+  },
+
+  artimiausia(v, sarasas) {
+    let geriausia = null, maz = Infinity;
+    for (const p of sarasas) {
+      const c = p.coordinates || {};
+      if (typeof c.latitude !== "number") continue;
+      const dx = c.latitude - v.lat, dy = (c.longitude - v.lon) * 0.58;
+      const a = dx * dx + dy * dy;
+      if (a < maz) { maz = a; geriausia = p; }
+    }
+    return geriausia;
+  },
+
+  async meteoLt(v) {
+    const sarasas = await this.meteoVietos();
+    const p = (!v.sava && sarasas.find(x => x.code === "marijampole"))
+      || this.artimiausia(v, sarasas);
+    if (!p) throw new Error("nėra vietovės");
+    const r = await fetch(`https://api.meteo.lt/v1/places/${p.code}/forecasts/long-term`);
+    if (!r.ok) throw new Error("meteo.lt prognozė");
+    const d = await r.json();
+    const dienos = {};
+    for (const t of (d.forecastTimestamps || [])) {
+      const laikas = new Date(String(t.forecastTimeUtc).replace(" ", "T") + "Z");
+      const diena = iso(laikas);
+      const val = pad(laikas.getHours());
+      const x = dienos[diena] || (dienos[diena] = {
+        min: Infinity, max: -Infinity, krit: 0, vejas: 0, kodas: null, valandos: {}
+      });
+      const temp = t.airTemperature;
+      if (typeof temp === "number") { x.min = Math.min(x.min, temp); x.max = Math.max(x.max, temp); }
+      if (typeof t.totalPrecipitation === "number") x.krit += t.totalPrecipitation;
+      if (typeof t.windSpeed === "number") x.vejas = Math.max(x.vejas, t.windSpeed);
+      x.valandos[val] = { t: temp, kodas: t.conditionCode };
+      // dienos ženklas imamas pagal vidurdienį
+      const h = laikas.getHours();
+      if (h >= 12 && h <= 14) { x.kodas = t.conditionCode; x.vidurdienis = true; }
+      else if (!x.vidurdienis && x.kodas === null) x.kodas = t.conditionCode;
+    }
+    for (const k in dienos) if (dienos[k].min === Infinity) delete dienos[k];
+    if (!Object.keys(dienos).length) throw new Error("tuščia prognozė");
+    return { saltinis: "Meteo.lt", vieta: p.name, dienos };
+  },
+
+  /* ---------- atsarginis šaltinis ---------- */
+  async openMeteo(v) {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${v.lat}&longitude=${v.lon}`
       + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max`
       + `&hourly=temperature_2m,weather_code&timezone=Europe%2FVilnius&forecast_days=10`;
     const r = await fetch(u);
-    if (!r.ok) throw new Error("orai " + r.status);
+    if (!r.ok) throw new Error("open-meteo");
     const d = await r.json();
-    this.talpykla[raktas] = { laikas: Date.now(), d };
-    return d;
+    const dienos = {};
+    (d.daily.time || []).forEach((diena, i) => {
+      dienos[diena] = {
+        min: d.daily.temperature_2m_min[i],
+        max: d.daily.temperature_2m_max[i],
+        krit: d.daily.precipitation_sum[i] || 0,
+        vejas: (d.daily.wind_speed_10m_max[i] || 0) / 3.6,
+        kodas: "wmo" + d.daily.weather_code[i],
+        valandos: {}
+      };
+    });
+    (d.hourly && d.hourly.time || []).forEach((t, i) => {
+      const [diena, hhmm] = t.split("T");
+      if (dienos[diena])
+        dienos[diena].valandos[hhmm.slice(0, 2)] =
+          { t: d.hourly.temperature_2m[i], kodas: "wmo" + d.hourly.weather_code[i] };
+    });
+    return { saltinis: "Open-Meteo", vieta: v.sava ? "mano vieta" : MKC_VIETA.pav, dienos };
   },
 
-  /* WMO kodai -> ženklas ir aprašymas lietuviškai */
-  kodas(k) {
-    const t = {
-      0:["☀️","giedra"], 1:["🌤️","beveik giedra"], 2:["⛅","debesuota su pragiedruliais"],
-      3:["☁️","debesuota"], 45:["🌫️","rūkas"], 48:["🌫️","šerkšnojantis rūkas"],
-      51:["🌦️","silpna dulksna"], 53:["🌦️","dulksna"], 55:["🌦️","tiršta dulksna"],
-      56:["🌧️","šąlanti dulksna"], 57:["🌧️","šąlanti dulksna"],
-      61:["🌦️","nedidelis lietus"], 63:["🌧️","lietus"], 65:["🌧️","smarkus lietus"],
-      66:["🌧️","šąlantis lietus"], 67:["🌧️","šąlantis lietus"],
-      71:["🌨️","nedidelis sniegas"], 73:["🌨️","sniegas"], 75:["❄️","smarkus sniegas"],
-      77:["🌨️","sniego kruopos"], 80:["🌦️","trumpas lietus"], 81:["🌧️","liūtis"],
-      82:["🌧️","smarki liūtis"], 85:["🌨️","sniego šuoras"], 86:["🌨️","smarkus sniego šuoras"],
-      95:["⛈️","perkūnija"], 96:["⛈️","perkūnija su kruša"], 99:["⛈️","perkūnija su kruša"]
-    };
-    return t[k] || ["🌡️", ""];
+  /* ---------- ženklai ---------- */
+  ZENKLAI: {
+    "clear": ["☀️", "giedra"],
+    "isolated-clouds": ["🌤️", "mažai debesuota"],
+    "scattered-clouds": ["⛅", "debesuota su pragiedruliais"],
+    "overcast": ["☁️", "debesuota"],
+    "light-rain": ["🌦️", "nedidelis lietus"],
+    "moderate-rain": ["🌧️", "lietus"],
+    "heavy-rain": ["🌧️", "smarkus lietus"],
+    "sleet": ["🌨️", "šlapdriba"],
+    "light-sleet": ["🌨️", "nedidelė šlapdriba"],
+    "moderate-sleet": ["🌨️", "šlapdriba"],
+    "heavy-sleet": ["🌨️", "smarki šlapdriba"],
+    "freezing-rain": ["🌧️", "šąlantis lietus"],
+    "hail": ["🌨️", "kruša"],
+    "thunderstorm": ["⛈️", "perkūnija"],
+    "light-snow": ["🌨️", "nedidelis sniegas"],
+    "moderate-snow": ["🌨️", "sniegas"],
+    "heavy-snow": ["❄️", "smarkus sniegas"],
+    "fog": ["🌫️", "rūkas"],
+    "na": ["🌡️", ""],
+    "wmo0": ["☀️", "giedra"], "wmo1": ["🌤️", "mažai debesuota"],
+    "wmo2": ["⛅", "debesuota su pragiedruliais"], "wmo3": ["☁️", "debesuota"],
+    "wmo45": ["🌫️", "rūkas"], "wmo48": ["🌫️", "šerkšnojantis rūkas"],
+    "wmo51": ["🌦️", "silpna dulksna"], "wmo53": ["🌦️", "dulksna"], "wmo55": ["🌦️", "tiršta dulksna"],
+    "wmo56": ["🌧️", "šąlanti dulksna"], "wmo57": ["🌧️", "šąlanti dulksna"],
+    "wmo61": ["🌦️", "nedidelis lietus"], "wmo63": ["🌧️", "lietus"], "wmo65": ["🌧️", "smarkus lietus"],
+    "wmo66": ["🌧️", "šąlantis lietus"], "wmo67": ["🌧️", "šąlantis lietus"],
+    "wmo71": ["🌨️", "nedidelis sniegas"], "wmo73": ["🌨️", "sniegas"], "wmo75": ["❄️", "smarkus sniegas"],
+    "wmo77": ["🌨️", "sniego kruopos"], "wmo80": ["🌦️", "trumpas lietus"],
+    "wmo81": ["🌧️", "liūtis"], "wmo82": ["🌧️", "smarki liūtis"],
+    "wmo85": ["🌨️", "sniego šuoras"], "wmo86": ["🌨️", "smarkus sniego šuoras"],
+    "wmo95": ["⛈️", "perkūnija"], "wmo96": ["⛈️", "perkūnija su kruša"], "wmo99": ["⛈️", "perkūnija su kruša"]
   },
+  zenklas(k) { return this.ZENKLAI[k] || ["🌡️", ""]; },
 
-  sk(x, po) {
-    return (Math.round(x * (po ? 10 : 1)) / (po ? 10 : 1)).toFixed(po ? 1 : 0).replace(".", ",");
-  },
+  sk(x, po) { return (Math.round(x * (po ? 10 : 1)) / (po ? 10 : 1)).toFixed(po ? 1 : 0).replace(".", ","); },
   temp(x) { const n = Math.round(x); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "°"; },
 
-  /* iškviečiama perpiešus vaizdą: pasiima tos dienos budėjimo laiką */
+  /* ---------- piešimas ---------- */
   perpiesti() {
     if (!document.getElementById("orai-vieta")) return;
     const b = Duomenys.uzduotys
@@ -680,38 +780,34 @@ const Orai = {
     this.atnaujinti(S.diena, b ? b.laikas : null);
   },
 
-  /* įrašo orus į budėjimo kortelės vietą; klaidos tyliai praleidžiamos */
   async atnaujinti(diena, laikas) {
     const vieta = document.getElementById("orai-vieta");
     if (!vieta) return;
     try {
       const v = await this.vieta();
-      const d = await this.duomenys(v);
-      const i = (d.daily && d.daily.time || []).indexOf(diena);
-      if (i < 0) { vieta.innerHTML = ""; return; }
-      const [z, ap] = this.kodas(d.daily.weather_code[i]);
-      const kr = d.daily.precipitation_sum[i];
-      const vej = d.daily.wind_speed_10m_max[i];
+      const p = await this.prognoze(v);
+      const d = p.dienos[diena];
+      if (!d) { vieta.innerHTML = ""; return; }
+      const [z, ap] = this.zenklas(d.kodas);
 
-      /* jei budėjimas turi laiką — ir tos valandos temperatūra */
       let valanda = "";
-      if (laikas && d.hourly) {
-        const h = `${diena}T${String(laikas).slice(0, 2)}:00`;
-        const j = d.hourly.time.indexOf(h);
-        if (j >= 0) {
-          const [z2] = this.kodas(d.hourly.weather_code[j]);
-          valanda = `<span class="o-val">${String(laikas).slice(0, 5)} — ${this.temp(d.hourly.temperature_2m[j])} ${z2}</span>`;
+      if (laikas) {
+        const h = d.valandos[String(laikas).slice(0, 2)];
+        if (h && typeof h.t === "number") {
+          const [z2] = this.zenklas(h.kodas);
+          valanda = `<span class="o-val">${String(laikas).slice(0, 5)} — ${this.temp(h.t)} ${z2}</span>`;
         }
       }
 
       vieta.innerHTML = `
         <span class="o-zenklas">${z}</span>
-        <span class="o-t">${this.temp(d.daily.temperature_2m_min[i])} … ${this.temp(d.daily.temperature_2m_max[i])}</span>
+        <span class="o-t">${this.temp(d.min)} … ${this.temp(d.max)}</span>
         <span class="o-ap">${ap}</span>
         ${valanda}
-        <span class="o-smulk">vėjas ${this.sk(vej / 3.6)} m/s${kr > 0 ? `, krituliai ${this.sk(kr, 1)} mm` : ""}</span>
-        <button class="o-mygtukas" id="orai-geo" title="Imti orus pagal mano buvimo vietą">
-          ${v.pav === "mano vieta" ? "📍 mano vieta" : "📍 " + v.pav}
+        <span class="o-smulk">vėjas ${this.sk(d.vejas)} m/s${
+          d.krit > 0.05 ? `, krituliai ${this.sk(d.krit, 1)} mm` : ""} · ${p.saltinis}</span>
+        <button class="o-mygtukas" id="orai-geo" title="Perjungti tarp Marijampolės ir savo buvimo vietos">
+          📍 ${esc(p.vieta)}
         </button>`;
     } catch (e) {
       vieta.innerHTML = "";

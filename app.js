@@ -768,6 +768,16 @@ const Orai = {
   },
   zenklas(k) { return this.ZENKLAI[k] || ["🌡️", ""]; },
 
+  /* laukelio spalva pagal temperatūrą:
+     20 ir daugiau — raudona, nuo 1 iki 19 — žalia, 0 ir žemiau — mėlyna;
+     šiluma ryškina raudoną ir žalią, šaltis — mėlyną */
+  spalva(t) {
+    if (!isFinite(t)) return null;
+    if (t >= 20) { const k = Math.min(1, (t - 20) / 15); return `hsl(2 ${72 + 18 * k}% ${40 - 10 * k}%)`; }
+    if (t >= 1)  { const k = Math.min(1, (t - 1) / 18);  return `hsl(145 ${44 + 30 * k}% ${36 - 10 * k}%)`; }
+    const k = Math.min(1, (0 - t) / 20);                 return `hsl(211 ${50 + 32 * k}% ${41 - 13 * k}%)`;
+  },
+
   sk(x, po) { return (Math.round(x * (po ? 10 : 1)) / (po ? 10 : 1)).toFixed(po ? 1 : 0).replace(".", ","); },
   temp(x) { const n = Math.round(x); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "°"; },
 
@@ -787,17 +797,21 @@ const Orai = {
       const v = await this.vieta();
       const p = await this.prognoze(v);
       const d = p.dienos[diena];
-      if (!d) { vieta.innerHTML = ""; return; }
+      if (!d) { vieta.innerHTML = ""; vieta.style.background = ""; return; }
       const [z, ap] = this.zenklas(d.kodas);
 
       let valanda = "";
+      let tSpalvai = d.max;
       if (laikas) {
         const h = d.valandos[String(laikas).slice(0, 2)];
         if (h && typeof h.t === "number") {
           const [z2] = this.zenklas(h.kodas);
           valanda = `<span class="o-val">${String(laikas).slice(0, 5)} — ${this.temp(h.t)} ${z2}</span>`;
+          tSpalvai = h.t;   // budėjimo valandos temperatūra svarbesnė už paros
         }
       }
+      const fonas = this.spalva(tSpalvai);
+      vieta.style.background = fonas || "";
 
       vieta.innerHTML = `
         <span class="o-zenklas">${z}</span>
@@ -811,6 +825,7 @@ const Orai = {
         </button>`;
     } catch (e) {
       vieta.innerHTML = "";
+      vieta.style.background = "";
     }
   }
 };

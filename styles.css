@@ -344,6 +344,7 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
 .np-zenklas{color:var(--adm);font-size:17px;line-height:1.2}
 .np-priezastis{color:var(--muted);font-size:13px;margin-top:3px}
 .nedarbo-mygtukas{border-color:rgba(169,112,255,.5);color:var(--adm)}
+.laisva.adm{color:var(--adm);border-color:var(--adm);background:var(--adm-dim)}
 
 /* administratoriaus perjungiklis „visas mėnuo“ */
 .arrow.menuo{

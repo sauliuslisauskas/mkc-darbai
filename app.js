@@ -515,9 +515,10 @@ function koordinatoriausVaizdas() {
     <div class="bar">
       <h2>${antrasteData(S.diena)}
         ${laisva(S.diena)
-          ? `<span class="laisva">${esc(laisva(S.diena).svente
-              ? laisva(S.diena).pavadinimas
-              : "laisva diena")}</span>` : ""}
+          ? `<span class="laisva${laisva(S.diena).administracija ? " adm" : ""}">${
+              esc(laisva(S.diena).svente || laisva(S.diena).administracija
+                ? laisva(S.diena).pavadinimas
+                : "laisva diena")}</span>` : ""}
       </h2>
       <span class="sp"></span>
       <select class="inp slim" id="f-atsakingas"><option value="">Visi darbuotojai</option>${sarasas}</select>
@@ -549,8 +550,10 @@ function darbuotojoVaizdas() {
     <div class="bar">
       <h2>${antrasteData(S.diena)}
         ${laisva(S.diena)
-          ? `<span class="laisva">${esc(laisva(S.diena).svente
-              ? laisva(S.diena).pavadinimas : "laisva diena")}</span>` : ""}
+          ? `<span class="laisva${laisva(S.diena).administracija ? " adm" : ""}">${
+              esc(laisva(S.diena).svente || laisva(S.diena).administracija
+                ? laisva(S.diena).pavadinimas
+                : "laisva diena")}</span>` : ""}
       </h2>
       <span class="sp"></span>
       <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>

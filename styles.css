@@ -3,14 +3,14 @@
   --txt:#e6edf3; --muted:#8b9aa7; --accent:#4a9eff; --accent-dim:#1e3a5f;
   --ok:#3fb950; --warn:#d29922; --bad:#f85149; --shadow:0 1px 3px rgba(0,0,0,.4);
   --viz-1:#338ced; --viz-2:#00a888; --viz-laisva:#e5484d;
-  --adm:#a970ff; --adm-dim:rgba(169,112,255,.12);
+  --adm:#b96bff; --adm-dim:rgba(185,107,255,.26);
 }
 [data-theme="light"]{
   --bg:#f3f5f7; --panel:#ffffff; --panel2:#f6f8fa; --line:#dde3ea;
   --txt:#1f2328; --muted:#5b6672; --accent:#1f6feb; --accent-dim:#ddeaff;
   --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --shadow:0 1px 3px rgba(0,0,0,.08);
   --viz-1:#257de0; --viz-2:#00b894; --viz-laisva:#cf222e;
-  --adm:#7a3fe0; --adm-dim:rgba(122,63,224,.10);
+  --adm:#7c3aed; --adm-dim:rgba(124,58,237,.18);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -328,23 +328,33 @@ select.inp.slim, input.inp.slim{width:auto;min-width:170px;max-width:100%}
 }
 
 /* administracijos skirta nedarbo diena — violetinė */
-.day.adm b, .day.adm span{color:var(--adm)}
-.day.adm{border-color:rgba(169,112,255,.45);background:var(--adm-dim)}
-.day.adm em{color:var(--adm)}
-.day.adm[aria-selected="true"]{background:var(--adm);border-color:var(--adm)}
+.day.adm b, .day.adm span, .day.adm em{color:var(--adm)}
+.day.adm{
+  border-color:var(--adm);background:var(--adm-dim);
+  box-shadow:inset 0 0 0 1px var(--adm)
+}
+.day.adm[aria-selected="true"]{
+  background:linear-gradient(140deg,#a855f7 0%,#7c3aed 100%);
+  border-color:#a855f7;box-shadow:0 2px 10px rgba(124,58,237,.45)
+}
 .day.adm[aria-selected="true"] b,
 .day.adm[aria-selected="true"] span,
 .day.adm[aria-selected="true"] em{color:#fff}
 
 .nedarbo-pranesimas{
   display:flex;align-items:flex-start;gap:11px;
-  margin:0 0 14px;padding:12px 14px;border-radius:12px;
-  background:var(--adm-dim);border:1.5px solid var(--adm);color:var(--txt)
+  margin:0 0 14px;padding:13px 15px;border-radius:12px;
+  background:linear-gradient(135deg,#9333ea 0%,#6d28d9 55%,#5b21b6 100%);
+  border:none;color:#fff;
+  box-shadow:0 4px 16px rgba(109,40,217,.32)
 }
-.np-zenklas{color:var(--adm);font-size:17px;line-height:1.2}
-.np-priezastis{color:var(--muted);font-size:13px;margin-top:3px}
+.np-zenklas{color:#fff;font-size:17px;line-height:1.2}
+.np-priezastis{color:rgba(255,255,255,.86);font-size:13px;margin-top:3px}
 .nedarbo-mygtukas{border-color:rgba(169,112,255,.5);color:var(--adm)}
-.laisva.adm{color:var(--adm);border-color:var(--adm);background:var(--adm-dim)}
+.laisva.adm{
+  color:#fff;border-color:transparent;
+  background:linear-gradient(135deg,#9333ea,#6d28d9)
+}
 
 /* administratoriaus perjungiklis „visas mėnuo“ */
 .arrow.menuo{

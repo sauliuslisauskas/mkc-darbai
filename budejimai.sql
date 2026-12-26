@@ -21,6 +21,7 @@ $$ language sql security definer set search_path = public;
 
 revoke all on function uzdaryti_budejimus() from public;
 grant execute on function uzdaryti_budejimus() to authenticated;
+revoke all on function uzdaryti_budejimus() from anon;   -- neprisijungusiems neleidžiama
 
 -- patikra: kiek budėjimų dar atvirų iš praėjusių dienų
 select count(*) as liko_atviru

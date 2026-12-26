@@ -396,7 +396,7 @@ function dienuMygtukai() {
     const menPav = MEN[dt.getMonth()].slice(0, 3).replace(/^./, c => c.toUpperCase());
     h += `<button class="day${d === TODAY ? " today" : ""}${l ? " off" : ""}${
             menPradzia ? " men-pradzia" : ""}${d < TODAY ? " praeita" : ""}" data-diena="${d}"
-            ${menPradzia ? `data-men="${menPav}"` : ""}
+            ${menPradzia ? `data-menpav="${menPav}"` : ""}
             aria-selected="${d === S.diena}" title="${l ? esc(l.pavadinimas) : ""}">
             <span>${SAVAITE[dt.getDay()]}</span><b>${dt.getDate()}</b>
             <em>${zyme}</em>

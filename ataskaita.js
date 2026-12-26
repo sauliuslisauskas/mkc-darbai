@@ -263,9 +263,11 @@ async function piestiAtaskaita() {
 /* mėnesio perjungimas ir CSV */
 document.addEventListener("click", async e => {
   const m = e.target.closest("[data-men]");
-  if (m) {
+  if (m && S.vaizdas === "ataskaita") {
+    const poslinkis = Number(m.dataset.men);
+    if (!Number.isFinite(poslinkis)) return;
     const [y, mm] = (S.ataskaitosMenuo || Ataskaita.siandienosMenuo()).split("-").map(Number);
-    const d = new Date(y, mm - 1 + Number(m.dataset.men), 1);
+    const d = new Date(y, mm - 1 + poslinkis, 1);
     S.ataskaitosMenuo = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
     await piestiAtaskaita();
     return;

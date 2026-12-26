@@ -19,6 +19,9 @@ const BUSENOS = {
 /* Darbuotojai imami iš duomenų bazės — jie atsiranda kuriant paskyras. */
 let ZMONES = [];
 
+/* Administracijos skirtos nedarbo dienos: { "2027-01-04": { priezastis, sukure } } */
+let NEDARBO = {};
+
 /* ---------- datos pagalbininkai ---------- */
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -42,6 +45,20 @@ function antrasteData(isoStr) {
     : isoStr === pridetiDienas(TODAY, 1) ? "Rytoj: "
     : isoStr === pridetiDienas(TODAY, -1) ? "Vakar: " : "";
   return pries + ilgaData(isoStr);
+}
+
+/* administracijos skirtos nedarbo dienos pranešimas */
+function nedarboJuosta(diena) {
+  const n = NEDARBO[diena];
+  if (!n) return "";
+  return `<div class="nedarbo-pranesimas">
+    <span class="np-zenklas">★</span>
+    <div>
+      <b>Marijampolės kultūros centro administracijos sprendimu
+      darbuotojams skiriama nedarbo diena</b>
+      ${n.priezastis ? `<div class="np-priezastis">${esc(n.priezastis)}</div>` : ""}
+    </div>
+  </div>`;
 }
 
 /* ---------- laisvos dienos ----------
@@ -100,6 +117,8 @@ function sventes(metai) {
 /* grąžina null arba { svente:bool, pavadinimas } */
 function laisva(isoStr) {
   if (!isoStr) return null;
+  if (NEDARBO[isoStr])
+    return { svente: false, administracija: true, pavadinimas: "nedarbo diena" };
   const metai = Number(isoStr.slice(0, 4));
   const pav = sventes(metai)[isoStr];
   if (pav) return { svente: true, pavadinimas: pav };
@@ -144,6 +163,7 @@ const Duomenys = {
     if (this.gyvai) return;
     this.gyvai = true;
     await this.darbuotojai();
+    await this.nedarboDienos();
     await this.uzdarytiBudejimus();
     await this.perkrauti();
     this.sb.channel("uzduotys-live")
@@ -151,10 +171,36 @@ const Duomenys = {
         this.pritaikyti(p);
         this.onChange(this.zinute(p));
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "nedarbo_dienos" }, async () => {
+        await this.nedarboDienos();
+        piesti();
+      })
       .subscribe();
   },
 
   /* darbuotojų sąrašas = paskyrų savininkai */
+  async nedarboDienos() {
+    const { data } = await this.sb.from("nedarbo_dienos").select("data, priezastis, sukure");
+    if (!data) return;
+    NEDARBO = {};
+    data.forEach(d => { NEDARBO[d.data] = { priezastis: d.priezastis, sukure: d.sukure }; });
+  },
+
+  async skelbtiNedarbo(diena, priezastis) {
+    const { error } = await this.sb.from("nedarbo_dienos")
+      .insert({ data: diena, priezastis: priezastis || null, sukure: Seansas.as ? Seansas.as.vardas : null });
+    if (error) { toast("Nepavyko: " + error.message); return false; }
+    await this.nedarboDienos();
+    return true;
+  },
+
+  async atsauktiNedarbo(diena) {
+    const { error } = await this.sb.from("nedarbo_dienos").delete().eq("data", diena);
+    if (error) { toast("Nepavyko: " + error.message); return false; }
+    await this.nedarboDienos();
+    return true;
+  },
+
   async darbuotojai() {
     const { data } = await this.sb.from("darbuotojai")
       .select("id, vardas, aktyvus").order("vardas");
@@ -395,6 +441,7 @@ function dienuMygtukai() {
     const zyme = kiek ? kiek + " d." : (l && l.svente ? esc(l.pavadinimas.split(" ")[0]) : "&nbsp;");
     const menPav = MEN[dt.getMonth()].slice(0, 3).replace(/^./, c => c.toUpperCase());
     h += `<button class="day${d === TODAY ? " today" : ""}${l ? " off" : ""}${
+            l && l.administracija ? " adm" : ""}${
             menPradzia ? " men-pradzia" : ""}${d < TODAY ? " praeita" : ""}" data-diena="${d}"
             ${menPradzia ? `data-menpav="${menPav}"` : ""}
             aria-selected="${d === S.diena}" title="${l ? esc(l.pavadinimas) : ""}">
@@ -476,7 +523,10 @@ function koordinatoriausVaizdas() {
       <select class="inp slim" id="f-atsakingas"><option value="">Visi darbuotojai</option>${sarasas}</select>
       <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
       <button class="btn ghost budejimo-mygtukas" id="naujas-budejimas">+ Budėjimas</button>
+      <button class="btn ghost nedarbo-mygtukas" id="nedarbo-diena">${
+        NEDARBO[S.diena] ? "Atšaukti nedarbo dieną" : "Skelbti nedarbo dieną"}</button>
     </div>
+    ${nedarboJuosta(S.diena)}
     <div class="orai" id="orai-vieta"></div>
     ${vel.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
         <span>⚠</span><span class="sp"><b>${vel.length}</b> neatlikti darbai iš praėjusių dienų</span>
@@ -505,6 +555,7 @@ function darbuotojoVaizdas() {
       <span class="sp"></span>
       <button class="btn ghost" id="f-atlikti">${S.rodytiAtliktus ? "Slėpti atliktus" : "Rodyti atliktus"}</button>
     </div>
+    ${nedarboJuosta(S.diena)}
     <div class="orai" id="orai-vieta"></div>
     ${pavėlavę.length ? `<div class="install on" style="background:rgba(248,81,73,.12);border-color:var(--bad)">
         <span>⚠</span><span class="sp">Turi <b>${pavėlavę.length}</b> neatliktus darbus iš praėjusių dienų</span>
@@ -965,6 +1016,15 @@ document.addEventListener("click", async e => {
     const p = Orai.pasirinkimas();
     Orai.irasyti(p.rezimas === "geo" ? { rezimas: "mkc" } : { rezimas: "geo" });
     Orai.perpiesti();
+    return;
+  }
+
+  if (_id === "nedarbo-diena") {
+    if (!Seansas.adminas()) return;
+    const yra = !!NEDARBO[S.diena];
+    const ok = yra ? await Duomenys.atsauktiNedarbo(S.diena)
+                   : await Duomenys.skelbtiNedarbo(S.diena);
+    if (ok) { toast(yra ? "Nedarbo diena atšaukta" : "Paskelbta nedarbo diena"); piesti(); }
     return;
   }
 

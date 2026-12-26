@@ -257,8 +257,80 @@ async function piestiAtaskaita() {
       Pastaba: vienas darbas ataskaitoje sveria tiek pat, kiek bet kuris kitas —
       trukmė neskaičiuojama. „Pavėluota“ matuojama pagal pažymėjimo datą,
       tad priklauso nuo to, ar žmonės žymi tą pačią dieną.
-    </p>`;
+    </p>
+
+    <section class="group" id="kopiju-blokas">
+      <div class="ghead">Atsarginės kopijos
+        <span class="sp"></span>
+        <button class="btn ghost" id="kopija-dabar">Sukurti kopiją dabar</button>
+      </div>
+      <div id="kopiju-sarasas"><p class="place">Kraunama…</p></div>
+    </section>`;
+
+  Kopijos.piesti();
 }
+
+/* ---------------------------------------------------------------------
+   ATSARGINĖS KOPIJOS
+   Kiekvieno mėnesio 1 d. naktį duomenų bazė pati pasidaro kopiją
+   (funkcija sukurti_kopija), o čia ją galima parsisiųsti failu.
+   ------------------------------------------------------------------- */
+const Kopijos = {
+  async sarasas() {
+    const { data, error } = await Duomenys.sb
+      .from("kopijos").select("id,menuo,sukurta,irasu").order("sukurta", { ascending: false });
+    if (error) return null;
+    return data || [];
+  },
+
+  async piesti() {
+    const v = document.getElementById("kopiju-sarasas");
+    if (!v) return;
+    const sar = await this.sarasas();
+    if (!sar) { v.innerHTML = `<p class="place">Kopijų parsisiųsti nepavyko.</p>`; return; }
+    if (!sar.length) {
+      v.innerHTML = `<p class="place">Kopijų dar nėra — pirmoji susikurs mėnesio 1 d. naktį.</p>`;
+      return;
+    }
+    v.innerHTML = `<div class="cards">` + sar.map(k => {
+      const d = new Date(k.sukurta);
+      const kada = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      return `<article class="card">
+        <div class="chead">
+          <div style="flex:1">
+            <div class="ctitle">${esc(k.menuo)}</div>
+            <div class="cmeta">padaryta ${kada} · ${k.irasu} darbų</div>
+          </div>
+          <button class="act" data-kopija="${k.id}" data-menuo="${esc(k.menuo)}">Atsisiųsti</button>
+        </div>
+      </article>`;
+    }).join("") + `</div>
+    <p class="place" style="margin-top:10px">
+      Kopijoje — visi darbai, budėjimai, darbuotojai ir pakeitimų istorija.
+      Laikomos 24 naujausios kopijos.
+    </p>`;
+  },
+
+  async atsisiusti(id, menuo) {
+    const { data, error } = await Duomenys.sb
+      .from("kopijos").select("duomenys").eq("id", id).single();
+    if (error || !data) { toast("Nepavyko parsisiųsti kopijos"); return; }
+    const tekstas = JSON.stringify(data.duomenys, null, 2);
+    const url = URL.createObjectURL(new Blob([tekstas], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mkc-darbai-kopija-${menuo}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  },
+
+  async sukurti() {
+    const { error } = await Duomenys.sb.rpc("sukurti_kopija");
+    if (error) { toast("Nepavyko: " + error.message); return; }
+    toast("Kopija sukurta");
+    this.piesti();
+  }
+};
 
 /* mėnesio perjungimas ir CSV */
 document.addEventListener("click", async e => {
@@ -273,4 +345,9 @@ document.addEventListener("click", async e => {
     return;
   }
   if (e.target.id === "ats-csv") { Ataskaita.csv(); return; }
+
+  const kb = e.target.closest("button");
+  if (kb && kb.id === "kopija-dabar") { await Kopijos.sukurti(); return; }
+  const kop = e.target.closest("[data-kopija]");
+  if (kop) { await Kopijos.atsisiusti(kop.dataset.kopija, kop.dataset.menuo); return; }
 });

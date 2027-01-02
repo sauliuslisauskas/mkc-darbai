@@ -1514,6 +1514,10 @@ async function paleistiPrograma() {
      <span class="pj-vardas">${esc(z ? z.vardas : Seansas.as.vardas)}</span>
      <span class="pj-role">${Seansas.adminas() ? "administratorius" : "darbuotojas"}</span>`;
   piesti();
+
+  // atvėrus programėlę per korteles vieną kartą perbėga blizgesys
+  document.body.classList.add("blizgesys");
+  setTimeout(() => document.body.classList.remove("blizgesys"), 2600);
 }
 
 document.addEventListener("click", async e => {
